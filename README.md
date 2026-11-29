@@ -95,3 +95,15 @@ D/BaseGame: 绘制线程退出
 | 固定 512×768 窗口 | 按设计宽度 512 等比缩放（`GameConfig`） |
 
 详细盘点见 `docs/实验二-迁移说明.md`，AI 使用记录见 `docs/AI使用日志.md`。
+
+## 提交到 Gitee（课程要求）
+
+仓库已在本地初始化并完成分步提交，推送到 Gitee 只需补一个远程地址：
+
+```bash
+git remote add origin https://gitee.com/<你的账号>/AircraftWar2026.git
+git push -u origin main
+```
+
+`local.properties`、`build/`、`.gradle/` 已被 `.gitignore` 排除，不会把本机 SDK 路径和构建产物推上去。
+
