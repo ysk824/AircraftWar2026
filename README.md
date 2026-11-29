@@ -55,6 +55,23 @@ adb shell am start -n edu.hitsz.aircraftwar2026/.MainActivity
 
 产物路径：`app/build/outputs/apk/debug/app-debug.apk`。
 
+## 运行效果（Pixel 5 模拟器，Android 14，1080×2340）
+
+![飞机大战运行截图](docs/screenshots/lab2-emulator.png)
+
+实跑日志（`adb logcat -s BaseGame:D ImageManager:D`）：
+
+```
+D/BaseGame: surfaceCreated, view=1080x2340
+D/ImageManager: 图片资源加载完成：background=512x768, hero=100x83, mob=75x50, boss=300x200
+D/BaseGame: touch down (900,1483) -> hero (426,643)
+D/BaseGame: fps=25.0
+D/BaseGame: surfaceDestroyed: 停止绘制线程
+D/BaseGame: 绘制线程退出
+```
+
+即：坐标按 512 宽的设计分辨率等比换算、帧率稳定 25、退出界面后绘制线程确实停止。
+
 ## 实验进度
 
 | 实验 | 内容 | 状态 | 交付物 |
@@ -72,7 +89,7 @@ adb shell am start -n edu.hitsz.aircraftwar2026/.MainActivity
 | --- | --- |
 | `Main.main()` + `JFrame` | `MainActivity extends Activity` |
 | `Game extends JPanel` + `paint(Graphics)` | `BaseGame extends SurfaceView` + 绘制子线程 + `Canvas` |
-| `javax.swing.Timer`（40ms） | `Runnable.run()` 循环 + `Thread.sleep(40)` |
+| `javax.swing.Timer`（40ms） | `Runnable.run()` 循环 + 固定步长 40ms（`nextFrameTime` 累加） |
 | `ImageIO.read` + `BufferedImage` | `BitmapFactory.decodeResource` + `Bitmap` |
 | `MouseAdapter` 鼠标移动 | `setOnTouchListener` + `MotionEvent` |
 | 固定 512×768 窗口 | 按设计宽度 512 等比缩放（`GameConfig`） |

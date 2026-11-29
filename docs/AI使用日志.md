@@ -22,9 +22,13 @@
 | 8 | 线程退出 | 只把标志位置 false | “退出界面后 Logcat 还在刷绘制日志，怎么确认线程真的停了？” | 建议 `surfaceDestroyed` 中置位后 `join()` 等待线程结束，并给出超时写法 | 我加了 `join(500)` + `InterruptedException` 处理，并用 `adb shell dumpsys` 观察进程线程数确认 |
 | 9 | 触屏手感 | 手指点哪飞机就去哪 | “手指会挡住飞机，体验差，怎么处理合适？” | 建议给触摸点加一个纵向偏移 | 我设了 `TOUCH_OFFSET = 60` 设计单位，并把坐标 clamp 到世界边界 |
 | 10 | 编译报错 | 报 `java.awt.*` 找不到 | “Android 里为什么 `import java.awt.Graphics` 报找不到包？” | 解释 Android 没有 AWT/Swing/ImageIO，需要换 Canvas/Bitmap | 我按类逐个替换，最后 `grep` 确认工程里不再有 `java.awt`、`javax.imageio`、`javax.swing` 引用 |
+| 11 | 启动崩溃（实跑发现） | 认为全屏设置放 `onCreate` 最前面最稳妥 | “Android 14 上 `getWindow().getInsetsController()` 抛 `NullPointerException: DecorView.getWindowInsetsController()` 是什么原因？” | 解释装饰视图在 `setContentView` 之后才创建，之前取 InsetsController 会拿到 null | 我把 `hideSystemUi()` 移到 `setContentView` 之后，并在代码里写注释说明顺序原因；重装后启动正常 |
+| 12 | 游戏变速（实跑发现） | 循环里写 `sleep(40 - 本帧耗时)` | “模拟器上敌机下落比设计快一倍，怀疑帧率，怎么定位？” | 指出绘制耗时超过 40ms 时 sleep ≤ 0，线程不睡会连续追帧；建议固定步长累加 | 我改成 `nextFrameTime += 40ms` 并在落后时重置基准，另加每 125 帧打印 `fps` 的日志，实测稳定 25.0 |
 
 ## 遗留问题记录
 
+- 实验二已在 Pixel 5（Android 14，1080×2340）模拟器上实跑验证：编译安装启动正常、触屏坐标换算与边界钳制正确、
+  稳定 25 帧/秒、按 Home 后 `surfaceDestroyed` → `绘制线程退出`（Logcat 不再刷帧率日志）；
 - 游戏结束后的结算与跳转（Handler / 主线程）留到实验三，目前只在画布上显示 `GAME OVER` 并支持点击重开；
 - 音效调用点在代码中以 `TODO(实验三)` 标注，暂未播放；
 - Windows 版“英雄机与敌机相撞”的判定被写在英雄子弹的循环里（只有场上有英雄子弹时才判定），迁移时已改为独立判定，见 `BaseGame#crashCheckAction` 注释。
