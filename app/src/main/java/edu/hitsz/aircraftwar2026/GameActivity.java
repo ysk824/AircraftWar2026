@@ -188,8 +188,10 @@ public class GameActivity extends Activity implements BaseGame.GameOverListener 
     protected void onDestroy() {
         super.onDestroy();
         game.setGameOverListener(null);
-        MyMediaPlayer.release();
-        MySoundPool.release();
+        // 注意：这里不释放 MyMediaPlayer / MySoundPool。
+        // Activity 切换的顺序是「旧的 onPause → 新的 onResume → 旧的 onDestroy」，
+        // 如果在 onDestroy 里 release，会把刚回到主菜单时新起的 BGM 一起释放掉，
+        // 结果是主菜单静音。BGM 与音效是应用级的，统一由 MainActivity 在真正退出时释放。
     }
 
     /**

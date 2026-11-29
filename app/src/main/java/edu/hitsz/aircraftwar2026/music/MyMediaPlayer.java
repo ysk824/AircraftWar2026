@@ -111,6 +111,7 @@ public final class MyMediaPlayer {
             }
             player = null;
             currentResId = -1;
+            Log.d(TAG, "MediaPlayer 已释放");
         }
     }
 }

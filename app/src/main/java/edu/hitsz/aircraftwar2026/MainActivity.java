@@ -82,6 +82,18 @@ public class MainActivity extends Activity implements View.OnClickListener {
         MyMediaPlayer.pause();
     }
 
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // 只有真正退出应用（而不是旋转/跳转）时才释放音频资源。
+        // 子页面（GameActivity）的 onDestroy 早于/晚于本页面都可能发生，
+        // 音频统一交给入口 Activity 收尾，避免"回到菜单音乐被释放掉"。
+        if (isFinishing()) {
+            MyMediaPlayer.release();
+            MySoundPool.release();
+        }
+    }
+
     /**
      * 难度按钮点击 → 携带难度跳转到游戏场景。
      */

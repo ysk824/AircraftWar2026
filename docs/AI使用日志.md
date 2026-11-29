@@ -42,6 +42,7 @@
 | 18 | Cursor 泄漏 | 查询完忘了 `cursor.close()` | “Android 报 Cursor never released 会有什么后果？” | 提示必须关闭 Cursor，建议 try-with-resources | 我把查询改成 try-with-resources，并在 `SqliteScoreDao` 里统一封装 |
 | 19 | 存储路径 | 想直接写 `/data/data/<包名>/files/scores.txt` | “为什么不能硬编码 data/data 路径？” | 多用户、系统版本不同会导致前缀不同，应使用 `getFilesDir()` / `SQLiteOpenHelper` 管理路径 | 我改成 `new File(context.getFilesDir(), "scores.txt")`，数据库交给 `RankDbHelper` |
 | 20 | 两种存储并存 | 想"切到 SQLite 时把文件里的数据导过去" | “文件与 SQLite 两套实现怎么演示比较清楚？” | 建议两套数据各自独立，切换只改 DAO 实现，便于对比 | 我先实现文件 DAO，再实现 SQLite DAO，界面上加"切换存储"按钮，两份数据互不干扰，文档里列出两边的实际内容 |
+| 21 | 返回主菜单后没音乐（实跑发现） | 觉得"离开游戏页就该在 onDestroy 里 release 音频" | “MediaPlayer 在 A 页面 onDestroy 释放，回到 A 的上一页后音乐不响，为什么？” | 解释 Activity 切换顺序是旧 onPause → 新 onResume → 旧 onDestroy，会把新起的 BGM 释放掉 | 我改成音频由入口 MainActivity 在 `isFinishing()` 时统一释放，GameActivity 的 onDestroy 只解绑监听；实跑确认返回菜单后 `dumpsys audio` 里仍有 `state:started` 的 MediaPlayer |
 
 ## 遗留问题记录
 
