@@ -61,6 +61,9 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     /** 每帧时长（ms），与 Windows 版 Timer 的 40ms 保持一致 */
     private static final long FRAME_INTERVAL = 40L;
 
+    /** 每绘制多少帧打印一次帧率，用于自检线程是否正常跑（约 5 秒一次） */
+    private static final int FPS_LOG_FRAMES = 125;
+
     /** Boss 出现分数阈值 */
     private static final int BOSS_SPAWN_SCORE = 300;
 
@@ -147,6 +150,10 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                     restartGame();
                 } else {
                     moveHeroTo(motionEvent.getX(), motionEvent.getY());
+                    // 调试用：按下时打印一次世界坐标，便于确认坐标换算与边界钳制是否正常
+                    Log.d(TAG, "touch down (" + (int) motionEvent.getX() + ","
+                            + (int) motionEvent.getY() + ") -> hero ("
+                            + heroAircraft.getLocationX() + "," + heroAircraft.getLocationY() + ")");
                 }
                 return true;
             case MotionEvent.ACTION_MOVE:
@@ -222,14 +229,28 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
 
     @Override
     public void run() {
+        long nextFrameTime = System.currentTimeMillis();
+        long fpsStart = nextFrameTime;
+        int frames = 0;
         while (drawing) {
-            long frameStart = System.currentTimeMillis();
             if (!gameOver) {
                 updateGame();
             }
             drawFrame();
-            long cost = System.currentTimeMillis() - frameStart;
-            long sleep = FRAME_INTERVAL - cost;
+
+            long now = System.currentTimeMillis();
+            frames++;
+            if (frames >= FPS_LOG_FRAMES) {
+                Log.d(TAG, String.format("fps=%.1f", frames * 1000f / (now - fpsStart)));
+                frames = 0;
+                fpsStart = now;
+            }
+
+            // 固定步长：按"上一帧基准 + 40ms"计算下一次唤醒时间。
+            // 若改成 sleep(40 - 本帧耗时)，一旦绘制耗时超过 40ms（例如软件渲染的模拟器），
+            // 就完全不睡，游戏会跑得比设计快；这里的写法能保证平均 25 帧/秒。
+            nextFrameTime += FRAME_INTERVAL;
+            long sleep = nextFrameTime - now;
             if (sleep > 0) {
                 try {
                     Thread.sleep(sleep);
@@ -237,6 +258,9 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                     Thread.currentThread().interrupt();
                     break;
                 }
+            } else {
+                // 落后太多（低端机/软件渲染），重置基准，避免连续追帧
+                nextFrameTime = now;
             }
         }
         Log.d(TAG, "绘制线程退出");
