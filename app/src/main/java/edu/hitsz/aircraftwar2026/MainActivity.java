@@ -3,15 +3,16 @@ package edu.hitsz.aircraftwar2026;
 import android.app.Activity;
 import android.os.Bundle;
 import android.util.Log;
+import android.widget.TextView;
+
+import edu.hitsz.aircraftwar2026.game.ImageManager;
 
 /**
- * 程序入口（迁移步骤 1：空壳先跑起来）。
+ * 程序入口（迁移步骤 2：资源与图片加载）。
  *
- * <p>Windows 版的入口是 {@code Main.main()}：创建 JFrame、设置 512x768 固定窗口、
- * 用 CardLayout 管理页面。Android 上没有 JFrame，入口是整个应用唯一的 Activity，
- * 由系统在点击图标后创建并调用 {@link #onCreate(Bundle)}。</p>
- *
- * <p>本步骤只验证：能编译、能安装、能启动、Logcat 无红色错误。</p>
+ * <p>本步骤只做一件事：把 Windows 版 {@code src/images/} 下的图片搬进
+ * {@code res/drawable}，用 {@link ImageManager} 通过 BitmapFactory 解码，
+ * 并在界面上铺一张背景图，确认资源链路通了。</p>
  */
 public class MainActivity extends Activity {
 
@@ -20,7 +21,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        Log.d(TAG, "MainActivity onCreate: 空壳启动成功");
         setContentView(R.layout.activity_main);
+
+        // 一次性解码全部图片（后续步骤由 BaseGame 在 Surface 创建时调用）
+        ImageManager.load(getApplicationContext());
+
+        TextView hint = findViewById(R.id.tv_shell);
+        hint.setText("图片资源已通过 res/drawable + BitmapFactory 加载完成");
+        Log.d(TAG, "MainActivity onCreate: 资源加载成功，loaded=" + ImageManager.isLoaded());
     }
 }
