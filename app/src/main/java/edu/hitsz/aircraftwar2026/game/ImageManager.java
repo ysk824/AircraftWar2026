@@ -6,7 +6,13 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.util.Log;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import edu.hitsz.aircraftwar2026.R;
+import edu.hitsz.aircraftwar2026.aircraft.HeroAircraft;
+import edu.hitsz.aircraftwar2026.bullet.EnemyBullet;
+import edu.hitsz.aircraftwar2026.bullet.HeroBullet;
 
 /**
  * 图片管理器（迁移步骤 2：资源与图片加载）。
@@ -30,6 +36,12 @@ import edu.hitsz.aircraftwar2026.R;
 public class ImageManager {
 
     private static final String TAG = "ImageManager";
+
+    /**
+     * 类名 → 图片 映射：沿用 Windows 版 ImageManager 的做法，实体通过
+     * {@code ImageManager.get(this)} 取自己基类对应的图片，避免每个子类都持有图片字段。
+     */
+    private static final Map<String, Bitmap> CLASSNAME_IMAGE_MAP = new HashMap<>();
 
     public static Bitmap BACKGROUND_IMAGE;
     public static Bitmap HERO_IMAGE;
@@ -57,7 +69,7 @@ public class ImageManager {
      *
      * @param context 建议传 {@code getApplicationContext()}，避免长生命周期对象持有 Activity
      */
-    public static void load(Context context) {
+    public static synchronized void load(Context context) {
         if (loaded) {
             return;
         }
@@ -65,27 +77,20 @@ public class ImageManager {
         BitmapFactory.Options options = new BitmapFactory.Options();
         // 保持原始像素，不按 density 缩放
         options.inScaled = false;
-        // RGB_565 省一半内存，飞机大战图片无透明渐变需求，透明通道由 PNG 决定，这里保留 ARGB
         options.inPreferredConfig = Bitmap.Config.ARGB_8888;
 
         BACKGROUND_IMAGE = decode(res, R.drawable.bg, options);
         HERO_IMAGE = decode(res, R.drawable.hero, options);
-        MOB_ENEMY_IMAGE = decode(res, R.drawable.mob, options);
-        ELITE_ENEMY_IMAGE = decode(res, R.drawable.elite, options);
-        ELITE_PLUS_ENEMY_IMAGE = decode(res, R.drawable.elite_plus, options);
-        ELITE_PRO_ENEMY_IMAGE = decode(res, R.drawable.elite_pro, options);
-        BOSS_ENEMY_IMAGE = decode(res, R.drawable.boss, options);
         HERO_BULLET_IMAGE = decode(res, R.drawable.bullet_hero, options);
         ENEMY_BULLET_IMAGE = decode(res, R.drawable.bullet_enemy, options);
-        BLOOD_SUPPLY_IMAGE = decode(res, R.drawable.prop_blood, options);
-        FIRE_SUPPLY_IMAGE = decode(res, R.drawable.prop_bullet, options);
-        FIRE_PLUS_SUPPLY_IMAGE = decode(res, R.drawable.prop_bullet_plus, options);
-        BOMB_SUPPLY_IMAGE = decode(res, R.drawable.prop_bomb, options);
-        FREEZE_SUPPLY_IMAGE = decode(res, R.drawable.prop_freeze, options);
+
+        CLASSNAME_IMAGE_MAP.put(HeroAircraft.class.getName(), HERO_IMAGE);
+        CLASSNAME_IMAGE_MAP.put(HeroBullet.class.getName(), HERO_BULLET_IMAGE);
+        CLASSNAME_IMAGE_MAP.put(EnemyBullet.class.getName(), ENEMY_BULLET_IMAGE);
 
         loaded = true;
         Log.d(TAG, "图片资源加载完成：background=" + size(BACKGROUND_IMAGE)
-                + ", hero=" + size(HERO_IMAGE) + ", mob=" + size(MOB_ENEMY_IMAGE));
+                + ", hero=" + size(HERO_IMAGE) + ", heroBullet=" + size(HERO_BULLET_IMAGE));
     }
 
     private static Bitmap decode(Resources res, int drawableId, BitmapFactory.Options options) {
@@ -103,5 +108,18 @@ public class ImageManager {
 
     public static boolean isLoaded() {
         return loaded;
+    }
+
+    /** 按类名取图片 */
+    public static Bitmap get(String className) {
+        return CLASSNAME_IMAGE_MAP.get(className);
+    }
+
+    /** 按对象取图片（其类名对应的图片） */
+    public static Bitmap get(Object obj) {
+        if (obj == null) {
+            return null;
+        }
+        return get(obj.getClass().getName());
     }
 }

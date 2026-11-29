@@ -2,17 +2,18 @@ package edu.hitsz.aircraftwar2026;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
 import android.util.Log;
-import android.widget.TextView;
 
-import edu.hitsz.aircraftwar2026.game.ImageManager;
+import edu.hitsz.aircraftwar2026.game.NormalGame;
 
 /**
- * 程序入口（迁移步骤 2：资源与图片加载）。
+ * 程序入口（迁移步骤 3：游戏循环）。
  *
- * <p>本步骤只做一件事：把 Windows 版 {@code src/images/} 下的图片搬进
- * {@code res/drawable}，用 {@link ImageManager} 通过 BitmapFactory 解码，
- * 并在界面上铺一张背景图，确认资源链路通了。</p>
+ * <p>Windows 版在 {@code Main.main()} 里 new 一个 JFrame 并 add 游戏面板；
+ * Android 版在 Activity 里直接把 {@link NormalGame}（SurfaceView）作为内容视图。</p>
  */
 public class MainActivity extends Activity {
 
@@ -21,13 +22,23 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
+        hideSystemUi();
+        Log.d(TAG, "MainActivity onCreate: 启动游戏场景（Normal）");
+        // 直接使用 SurfaceView 作为内容视图，不走 XML 布局
+        setContentView(new NormalGame(this));
+    }
 
-        // 一次性解码全部图片（后续步骤由 BaseGame 在 Surface 创建时调用）
-        ImageManager.load(getApplicationContext());
-
-        TextView hint = findViewById(R.id.tv_shell);
-        hint.setText("图片资源已通过 res/drawable + BitmapFactory 加载完成");
-        Log.d(TAG, "MainActivity onCreate: 资源加载成功，loaded=" + ImageManager.isLoaded());
+    /**
+     * 全屏沉浸：隐藏状态栏与导航栏，避免游戏画面被挤压。
+     */
+    private void hideSystemUi() {
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().setDecorFitsSystemWindows(false);
+        WindowInsetsController controller = getWindow().getInsetsController();
+        if (controller != null) {
+            controller.hide(WindowInsets.Type.systemBars());
+            controller.setSystemBarsBehavior(
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        }
     }
 }
