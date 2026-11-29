@@ -1,0 +1,10 @@
+# 默认按文本处理，统一 LF；图片、文档、jar 视为二进制
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.wav binary
+*.docx binary
+*.jar binary
+*.bat text eol=crlf
+gradlew text eol=lf
