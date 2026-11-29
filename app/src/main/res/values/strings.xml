@@ -8,6 +8,7 @@
     <string name="difficulty_easy">简单模式</string>
     <string name="difficulty_normal">普通模式</string>
     <string name="difficulty_hard">困难模式</string>
+    <string name="menu_rank">排行榜</string>
     <string name="menu_music">音乐与音效</string>
     <string name="menu_hint">按住屏幕拖动英雄机，自动开火</string>
 
@@ -16,4 +17,22 @@
     <string name="game_over_message">难度：%1$s\n本局得分：%2$d</string>
     <string name="game_over_again">再来一局</string>
     <string name="back_to_menu">返回主菜单</string>
+    <string name="save_and_rank">保存并查看排行榜</string>
+    <string name="player_name_hint">输入你的名字</string>
+    <string name="anonymous">匿名玩家</string>
+
+    <!-- 排行榜 -->
+    <string name="rank_title">排行榜</string>
+    <string name="rank_empty">还没有记录，先打一局吧</string>
+    <string name="rank_add">＋ 添加记录</string>
+    <string name="rank_delete">×</string>
+    <string name="rank_deleted">已删除该记录</string>
+    <string name="rank_added">已添加一条 %1$d 分的记录</string>
+    <string name="rank_storage_switch">切换存储</string>
+    <string name="rank_storage_changed">存储实现已切换为 %1$s</string>
+    <string name="rank_storage_info">存储方式：%1$s · 共 %2$d 条记录</string>
+    <string name="hint_name">玩家姓名</string>
+    <string name="hint_score">分数（0~100000）</string>
+    <string name="confirm">确定</string>
+    <string name="cancel">取消</string>
 </resources>

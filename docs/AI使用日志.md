@@ -34,10 +34,22 @@
 | 15 | 开关不生效 | 只把开关状态写进 SharedPreferences，UI 变了就行 | “音乐开关关掉后音乐还在响，怎么才能真正停掉？” | 状态要在播放前判断，并在 `setEnabled(false)` 时显式 `pause()` | 我在 `MyMediaPlayer`/`MySoundPool` 里都加了 `enabled` 判断，关闭时立即 `pause()`；实跑日志验证“BGM 暂停 / BGM 开始播放” |
 | 16 | 弹窗风险 | 想在绘制线程里直接 `new AlertDialog` | “SurfaceView 的绘制子线程里直接弹 Dialog 会怎样？” | 会抛 `CalledFromWrongThreadException`，必须用 Handler/`runOnUiThread` 切回主线程 | 我改成 `GameOverListener` 回调 + 自定义 `GameOverHandler`，并在回调里先判 `isFinishing()` |
 
+## 实验四（排行榜与存储）
+
+| 序号 | 场景 | 原本的想法 | 向 AI 提出的问题 | 采纳的内容 | 我自己做的修改 |
+| --- | --- | --- | --- | --- | --- |
+| 17 | 删除删错行 | 在 `getView()` 里用 `position` 去删除数据 | “ListView 行内删除按钮，滚动后删掉的不是点到的那条，为什么？” | 解释 `position` 会被视图复用打乱，应绑定数据对象/主键 | 我把回调改成传 `ScoreRecord`，按 `id` 删除，并写了注释提醒自己 |
+| 18 | Cursor 泄漏 | 查询完忘了 `cursor.close()` | “Android 报 Cursor never released 会有什么后果？” | 提示必须关闭 Cursor，建议 try-with-resources | 我把查询改成 try-with-resources，并在 `SqliteScoreDao` 里统一封装 |
+| 19 | 存储路径 | 想直接写 `/data/data/<包名>/files/scores.txt` | “为什么不能硬编码 data/data 路径？” | 多用户、系统版本不同会导致前缀不同，应使用 `getFilesDir()` / `SQLiteOpenHelper` 管理路径 | 我改成 `new File(context.getFilesDir(), "scores.txt")`，数据库交给 `RankDbHelper` |
+| 20 | 两种存储并存 | 想"切到 SQLite 时把文件里的数据导过去" | “文件与 SQLite 两套实现怎么演示比较清楚？” | 建议两套数据各自独立，切换只改 DAO 实现，便于对比 | 我先实现文件 DAO，再实现 SQLite DAO，界面上加"切换存储"按钮，两份数据互不干扰，文档里列出两边的实际内容 |
+
 ## 遗留问题记录
 
 - 实验二已在 Pixel 5（Android 14，1080×2340）模拟器上实跑验证：编译安装启动正常、触屏坐标换算与边界钳制正确、
   稳定 25 帧/秒、按 Home 后 `surfaceDestroyed` → `绘制线程退出`（Logcat 不再刷帧率日志）；
-- 游戏结束后的结算与跳转（Handler / 主线程）留到实验三，目前只在画布上显示 `GAME OVER` 并支持点击重开；
-- 音效调用点在代码中以 `TODO(实验三)` 标注，暂未播放；
+- 实验三已在同一模拟器验证：三档难度跳转、BGM/音效播放（`dumpsys audio` 可见 `MediaPlayer state:started`）、
+  音乐开关、阵亡后 Handler 回主线程弹窗、再来一局；
+- 实验四已验证：ListView 排序与第一名高亮、行内删除、手动添加、游戏结束写榜、`force-stop` 后数据仍在、
+  SQLite 与文件两种实现可切换（数据库用 Python 查过 `rank` 表内容，文件用 `run-as cat` 查过 `scores.txt`）；
+- 音效调用点在代码中以 `TODO(实验三)` 标注的部分已全部接入，工程内不再有未实现的 `TODO`；
 - Windows 版“英雄机与敌机相撞”的判定被写在英雄子弹的循环里（只有场上有英雄子弹时才判定），迁移时已改为独立判定，见 `BaseGame#crashCheckAction` 注释。

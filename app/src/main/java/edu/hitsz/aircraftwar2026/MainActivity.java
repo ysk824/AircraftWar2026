@@ -56,6 +56,13 @@ public class MainActivity extends Activity implements View.OnClickListener {
         findViewById(R.id.btn_easy).setOnClickListener(this);
         findViewById(R.id.btn_normal).setOnClickListener(this);
         findViewById(R.id.btn_hard).setOnClickListener(this);
+        // 排行榜入口（实验四）
+        findViewById(R.id.btn_rank).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, RankActivity.class));
+            }
+        });
     }
 
     @Override

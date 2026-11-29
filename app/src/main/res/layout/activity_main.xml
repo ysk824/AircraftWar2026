@@ -54,6 +54,14 @@
             style="@style/MenuButton"
             android:text="@string/difficulty_hard" />
 
+        <Button
+            android:id="@+id/btn_rank"
+            style="@style/SecondaryButton"
+            android:layout_width="260dp"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:text="@string/menu_rank" />
+
         <Switch
             android:id="@+id/sw_music"
             android:layout_width="260dp"

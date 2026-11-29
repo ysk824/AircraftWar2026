@@ -19,6 +19,8 @@ public class Prefs {
     public static final String KEY_STORAGE_MODE = "storage_mode";
     /** 上次选择的难度 */
     public static final String KEY_DIFFICULTY = "difficulty";
+    /** 上次填写的玩家姓名（排行榜记录用） */
+    public static final String KEY_PLAYER_NAME = "player_name";
 
     public static final String STORAGE_SQLITE = "sqlite";
     public static final String STORAGE_FILE = "file";
@@ -57,5 +59,13 @@ public class Prefs {
 
     public void setDifficulty(String difficulty) {
         preferences.edit().putString(KEY_DIFFICULTY, difficulty).apply();
+    }
+
+    public String getPlayerName() {
+        return preferences.getString(KEY_PLAYER_NAME, "");
+    }
+
+    public void setPlayerName(String name) {
+        preferences.edit().putString(KEY_PLAYER_NAME, name).apply();
     }
 }

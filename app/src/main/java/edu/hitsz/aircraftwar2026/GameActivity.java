@@ -7,11 +7,15 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
 import android.util.Log;
+import android.view.LayoutInflater;
+import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.widget.EditText;
 
 import edu.hitsz.aircraftwar2026.data.Prefs;
+import edu.hitsz.aircraftwar2026.data.ScoreManager;
 import edu.hitsz.aircraftwar2026.game.BaseGame;
 import edu.hitsz.aircraftwar2026.game.EasyGame;
 import edu.hitsz.aircraftwar2026.game.HardGame;
@@ -40,6 +44,7 @@ public class GameActivity extends Activity implements BaseGame.GameOverListener 
 
     private BaseGame game;
     private Prefs prefs;
+    private ScoreManager scoreManager;
     /** 防止重复弹窗（游戏结束回调理论上只来一次，这里再兜一层） */
     private boolean resultShown = false;
 
@@ -50,6 +55,7 @@ public class GameActivity extends Activity implements BaseGame.GameOverListener 
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         prefs = new Prefs(this);
+        scoreManager = new ScoreManager(this);
 
         // 音频初始化：BGM 用 MediaPlayer，音效用 SoundPool（开关来自难度选择页）
         boolean musicEnabled = prefs.isMusicEnabled();
@@ -123,7 +129,7 @@ public class GameActivity extends Activity implements BaseGame.GameOverListener 
     }
 
     /**
-     * 游戏结束弹窗：本局得分 + 再来一局 / 返回主菜单。
+     * 游戏结束弹窗：显示本局得分，并让玩家输入姓名后写入排行榜（实验四）。
      */
     private void showGameOverDialog(int score, String difficulty) {
         if (resultShown || isFinishing()) {
@@ -131,13 +137,36 @@ public class GameActivity extends Activity implements BaseGame.GameOverListener 
         }
         resultShown = true;
         Log.d(TAG, "showGameOverDialog score=" + score + " difficulty=" + difficulty);
+
+        View content = LayoutInflater.from(this).inflate(R.layout.dialog_player_name, null, false);
+        EditText nameInput = content.findViewById(R.id.et_player_name);
+        nameInput.setText(prefs.getPlayerName());
+
         new android.app.AlertDialog.Builder(this)
                 .setTitle(R.string.game_over_title)
                 .setMessage(getString(R.string.game_over_message, difficulty, score))
+                .setView(content)
                 .setCancelable(false)
-                .setPositiveButton(R.string.game_over_again, (dialog, which) -> recreate())
+                .setPositiveButton(R.string.save_and_rank,
+                        (dialog, which) -> saveScoreAndOpenRanking(nameInput, score, difficulty))
+                .setNeutralButton(R.string.game_over_again, (dialog, which) -> recreate())
                 .setNegativeButton(R.string.back_to_menu, (dialog, which) -> finish())
                 .show();
+    }
+
+    /**
+     * 把成绩写入排行榜（具体写文件还是写 SQLite 由 ScoreDao 决定），再跳到排行榜页面。
+     */
+    private void saveScoreAndOpenRanking(EditText nameInput, int score, String difficulty) {
+        String name = nameInput.getText().toString().trim();
+        if (name.isEmpty()) {
+            name = getString(R.string.anonymous);
+        }
+        prefs.setPlayerName(name);
+        long recordId = scoreManager.addScore(name, score, difficulty);
+        Log.d(TAG, "保存成绩 id=" + recordId + " name=" + name + " score=" + score);
+        startActivity(RankActivity.newIntent(this, recordId));
+        finish();
     }
 
     // ==================== 音频与窗口 ====================

@@ -26,6 +26,13 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
             android:exported="false"
             android:screenOrientation="portrait" />
+
+        <!-- 排行榜页面（ListView + 本地存储） -->
+        <activity
+            android:name=".RankActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
+            android:exported="false"
+            android:screenOrientation="portrait" />
     </application>
 
 </manifest>

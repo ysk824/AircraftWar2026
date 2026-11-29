@@ -15,6 +15,7 @@ AircraftWar2026/
 │       ├── java/edu/hitsz/aircraftwar2026/
 │       │   ├── MainActivity.java        # 难度选择页（入口）
 │       │   ├── GameActivity.java        # 游戏场景 + Handler 处理游戏结束
+│       │   ├── RankActivity.java        # 排行榜页面（ListView + BaseAdapter）
 │       │   ├── game/                    # BaseGame / Easy|Normal|HardGame / GameConfig / ImageManager
 │       │   ├── basic/                   # AbstractFlyingObject：坐标、碰撞
 │       │   ├── aircraft/                # 英雄机、五类敌机、敌机工厂
@@ -23,7 +24,8 @@ AircraftWar2026/
 │       │   ├── supply/                  # 5 种道具与道具工厂
 │       │   ├── observer/                # 炸弹事件观察者
 │       │   ├── music/                   # MyMediaPlayer（BGM）/ MySoundPool（音效）
-│       │   └── data/                    # Prefs（键值配置）
+│       │   ├── adapter/                 # RankAdapter（BaseAdapter + ViewHolder）
+│       │   └── data/                    # Prefs / ScoreRecord / ScoreDao / 文件与 SQLite 实现
 │       ├── res/drawable/                # 图片资源（全小写命名）
 │       ├── res/raw/                     # BGM 与音效（wav）
 │       └── AndroidManifest.xml
@@ -83,16 +85,17 @@ D/BaseGame: 绘制线程退出
 | 实验一 | 任务书 | 已完成 | `docs/实验一-任务书.docx` |
 | 实验二 | 代码迁移：Windows → Android | 已完成 | 本工程（四步迁移，逐步提交） |
 | 实验三 | 界面与音效 | 已完成 | `docs/实验三-界面与音效.md` |
-| 实验四 | 排行榜与存储 | 进行中 | — |
+| 实验四 | 排行榜与存储 | 已完成 | `docs/实验四-排行榜与存储.md` |
 | 实验五 | 网络对战 | 待开始 | — |
 | 实验六 | 扩展功能 | 待开始 | — |
 
-## 功能一览（截至实验三）
+## 功能一览（截至实验四）
 
 | 页面 | 功能 |
 | --- | --- |
-| 难度选择（`MainActivity`） | 简单 / 普通 / 困难三档难度；音乐与音效开关（记住上次选择） |
+| 难度选择（`MainActivity`） | 简单 / 普通 / 困难三档难度；音乐与音效开关；排行榜入口（都记住上次选择） |
 | 游戏场景（`GameActivity` + `BaseGame`） | 手指拖动英雄机、自动开火、五类敌机 + Boss、5 种道具、计分与生命值；BGM 与 4 类音效；阵亡后 Handler 回主线程弹窗 |
+| 排行榜（`RankActivity`） | ListView + BaseAdapter，第一名高亮；行内删除；手动添加记录；文件 / SQLite 两种存储可切换 |
 
 | 截图 | 说明 |
 | --- | --- |
@@ -100,6 +103,8 @@ D/BaseGame: 绘制线程退出
 | `docs/screenshots/lab3-menu.png` | 实验三：难度选择页（三个难度 + 音乐开关） |
 | `docs/screenshots/lab3-game.png` | 实验三：游戏场景 |
 | `docs/screenshots/lab3-gameover.png` | 实验三：阵亡弹窗（Handler 回主线程） |
+| `docs/screenshots/lab4-rank.png` | 实验四：排行榜（第一名高亮，刚打完的记录高亮） |
+| `docs/screenshots/lab4-gameover.png` | 实验四：阵亡后输入姓名写榜 |
 
 ## 迁移要点（实验二）
 
