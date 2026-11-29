@@ -8,27 +8,51 @@ import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.util.Log;
+import android.view.MotionEvent;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import android.view.View;
 
+import java.util.LinkedList;
+import java.util.List;
+
+import edu.hitsz.aircraftwar2026.aircraft.AbstractAircraft;
+import edu.hitsz.aircraftwar2026.aircraft.BossEnemy;
+import edu.hitsz.aircraftwar2026.aircraft.BossEnemyFactory;
+import edu.hitsz.aircraftwar2026.aircraft.EliteEnemy;
+import edu.hitsz.aircraftwar2026.aircraft.EliteEnemyFactory;
+import edu.hitsz.aircraftwar2026.aircraft.ElitePlusEnemy;
+import edu.hitsz.aircraftwar2026.aircraft.ElitePlusEnemyFactory;
+import edu.hitsz.aircraftwar2026.aircraft.EliteProEnemy;
+import edu.hitsz.aircraftwar2026.aircraft.EliteProEnemyFactory;
+import edu.hitsz.aircraftwar2026.aircraft.EnemyFactory;
 import edu.hitsz.aircraftwar2026.aircraft.HeroAircraft;
+import edu.hitsz.aircraftwar2026.aircraft.MobEnemy;
+import edu.hitsz.aircraftwar2026.aircraft.MobEnemyFactory;
+import edu.hitsz.aircraftwar2026.basic.AbstractFlyingObject;
+import edu.hitsz.aircraftwar2026.bullet.BaseBullet;
+import edu.hitsz.aircraftwar2026.observer.BombSubject;
+import edu.hitsz.aircraftwar2026.supply.AbstractSupply;
+import edu.hitsz.aircraftwar2026.supply.BombSupply;
+import edu.hitsz.aircraftwar2026.supply.FreezeSupply;
+import edu.hitsz.aircraftwar2026.supply.SupplyFactory;
 
 /**
- * 游戏主循环（迁移步骤 3：SurfaceView + 绘制子线程）。
+ * 游戏主循环（迁移步骤 3 + 4：SurfaceView 绘制线程 + 触屏交互与完整游戏逻辑）。
  *
- * <p>Windows 版是 {@code Game extends JPanel}，重写 {@code paint(Graphics)}，由
- * {@code javax.swing.Timer} 每 40ms 触发一次重绘。Android 上 View 只能在主线程画，
- * 高频重绘会阻塞 UI 线程（>5s 即 ANR），因此改成 {@link SurfaceView}：</p>
+ * <p>Windows 版结构：{@code Game extends JPanel} + {@code javax.swing.Timer}（40ms）
+ * + {@code paint(Graphics)} + {@code MouseAdapter}。Android 版对应关系：</p>
  *
- * <ul>
- *     <li>拥有独立的 Surface 与双缓冲，可以在子线程 {@code lockCanvas()} 直接画；</li>
- *     <li>实现 {@link SurfaceHolder.Callback}，在 {@code surfaceCreated} 中启动绘制线程、
- *     在 {@code surfaceDestroyed} 中停止它（与 Activity 生命周期同步）；</li>
- *     <li>实现 {@link Runnable}，在 {@code run()} 中 "锁定画布 → 绘制 → 解锁提交"，
- *     每帧 40ms，等价于原来的 Timer 调度。</li>
- * </ul>
+ * <table>
+ *     <tr><th>Windows</th><th>Android</th></tr>
+ *     <tr><td>JPanel.paint(Graphics)</td><td>SurfaceView + SurfaceHolder.lockCanvas() → Canvas</td></tr>
+ *     <tr><td>javax.swing.Timer 40ms</td><td>绘制子线程 while(running) + Thread.sleep(40)</td></tr>
+ *     <tr><td>MouseAdapter.mouseMoved</td><td>setOnTouchListener + MotionEvent</td></tr>
+ *     <tr><td>ImageIO + BufferedImage</td><td>BitmapFactory + Bitmap（ImageManager 统一缓存）</td></tr>
+ * </table>
  *
- * <p>线程边界：{@code run()} 跑在子线程，只负责"算"和"画"，不碰任何 UI 控件。</p>
+ * <p><b>线程边界</b>：{@link #run()} 跑在子线程，只做逻辑与绘制，不碰任何 UI 控件；
+ * 需要通知界面（如实验三的排行榜跳转）时，通过 Activity 的公开方法或 Handler 切回主线程。</p>
  */
 public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Runnable {
 
@@ -36,6 +60,18 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
 
     /** 每帧时长（ms），与 Windows 版 Timer 的 40ms 保持一致 */
     private static final long FRAME_INTERVAL = 40L;
+
+    /** Boss 出现分数阈值 */
+    private static final int BOSS_SPAWN_SCORE = 300;
+
+    /** 触屏纵向偏移：手指点按的位置上移一段，避免手指挡住英雄机 */
+    private static final float TOUCH_OFFSET = 60f;
+
+    /** 难度参数 */
+    private final String difficulty;
+    private final int enemyMaxNumber;
+    private final int enemySpawnCycle;
+    private final int shootCycle;
 
     private final SurfaceHolder holder;
 
@@ -46,35 +82,103 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     /** 背景滚动偏移 */
     private int backGroundTop = 0;
 
-    /** 复用的绘制对象，避免每帧 new 造成 GC 抖动 */
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF bgRect = new RectF();
+    private final HeroAircraft heroAircraft;
+    private final List<AbstractAircraft> enemyAircrafts = new LinkedList<>();
+    private final List<BaseBullet> heroBullets = new LinkedList<>();
+    private final List<BaseBullet> enemyBullets = new LinkedList<>();
+    private final List<AbstractSupply> supplies = new LinkedList<>();
 
-    protected final HeroAircraft heroAircraft;
-    protected final String difficulty;
+    /** 炸弹事件主题（观察者模式） */
+    private final BombSubject bombSubject = new BombSubject();
+
+    private int enemySpawnCounter = 0;
+    private int shootCounter = 0;
+
+    private int score = 0;
+    private boolean bossSpawned = false;
+    private volatile boolean gameOver = false;
+
+    /** 复用的绘制对象，避免每帧 new 导致 GC 抖动 */
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF dstRect = new RectF();
 
     /** 是否已经初始化过一局（Surface 重建时不要重置游戏状态） */
     private boolean firstStart = true;
 
-    public BaseGame(Context context, String difficulty) {
+    public BaseGame(Context context, String difficulty, int enemyMaxNumber,
+                    int enemySpawnCycle, int shootCycle) {
         super(context);
         this.difficulty = difficulty;
+        this.enemyMaxNumber = enemyMaxNumber;
+        this.enemySpawnCycle = enemySpawnCycle;
+        this.shootCycle = shootCycle;
         this.heroAircraft = HeroAircraft.getInstance();
 
         holder = getHolder();
         holder.addCallback(this);
-        // 背景半透明，减少 Surface 合成开销
         holder.setFormat(PixelFormat.TRANSLUCENT);
 
         setFocusable(true);
         setKeepScreenOn(true);
+        initTouchListener();
+    }
+
+    // ==================== 触屏交互（替换 Windows 的 MouseAdapter） ====================
+
+    private void initTouchListener() {
+        setOnTouchListener(new View.OnTouchListener() {
+            @Override
+            public boolean onTouch(View view, MotionEvent motionEvent) {
+                return handleTouch(motionEvent);
+            }
+        });
+    }
+
+    /**
+     * 处理触屏事件：DOWN / MOVE 时把英雄机拖到手指位置；游戏结束后点击重开。
+     */
+    private boolean handleTouch(MotionEvent motionEvent) {
+        if (!GameConfig.isReady() || !ImageManager.isLoaded()) {
+            return true;
+        }
+        switch (motionEvent.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                if (gameOver) {
+                    restartGame();
+                } else {
+                    moveHeroTo(motionEvent.getX(), motionEvent.getY());
+                }
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (!gameOver) {
+                    moveHeroTo(motionEvent.getX(), motionEvent.getY());
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+            default:
+                return true;
+        }
+    }
+
+    /**
+     * 屏幕像素坐标 → 世界坐标，并做边界钳制。
+     */
+    private void moveHeroTo(float pixelX, float pixelY) {
+        float worldX = GameConfig.toWorldX(pixelX);
+        float worldY = GameConfig.toWorldY(pixelY) - TOUCH_OFFSET;
+        int halfWidth = heroAircraft.getWidth() / 2;
+        int halfHeight = heroAircraft.getHeight() / 2;
+        heroAircraft.setLocation(
+                GameConfig.clampX(worldX, halfWidth),
+                GameConfig.clampY(worldY, halfHeight));
     }
 
     // ==================== SurfaceHolder.Callback ====================
 
     @Override
     public void surfaceCreated(SurfaceHolder surfaceHolder) {
-        Log.d(TAG, "surfaceCreated, size=" + getWidth() + "x" + getHeight());
+        Log.d(TAG, "surfaceCreated, view=" + getWidth() + "x" + getHeight());
         // 先确定世界尺寸，再加载图片、复位英雄机
         updateWorldSize(getWidth(), getHeight());
         ImageManager.load(getContext().getApplicationContext());
@@ -120,7 +224,9 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     public void run() {
         while (drawing) {
             long frameStart = System.currentTimeMillis();
-            updateGame();
+            if (!gameOver) {
+                updateGame();
+            }
             drawFrame();
             long cost = System.currentTimeMillis() - frameStart;
             long sleep = FRAME_INTERVAL - cost;
@@ -137,11 +243,319 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     /**
-     * 一帧的逻辑更新（步骤 4 接入敌机、子弹、碰撞与计分）。
+     * 一帧的逻辑更新，顺序与 Windows 版 TimerTask 一致。
      */
-    protected void updateGame() {
-        // 步骤 3 只跑绘制管线，游戏逻辑在步骤 4 接入
+    private void updateGame() {
+        // 1. 生成敌机
+        spawnEnemyAction();
+        // 2. 飞机发射子弹
+        shootAction();
+        // 3. 子弹移动
+        bulletsMoveAction();
+        // 4. 飞机移动
+        aircraftsMoveAction();
+        // 5. 道具移动
+        suppliesMoveAction();
+        // 6. 撞击检测
+        crashCheckAction();
+        // 7. 后处理
+        postProcessAction();
+        // 8. 游戏结束检查
+        checkResultAction();
     }
+
+    private void spawnEnemyAction() {
+        enemySpawnCounter++;
+        if (enemySpawnCounter < enemySpawnCycle) {
+            return;
+        }
+        enemySpawnCounter = 0;
+        if (enemyAircrafts.size() >= enemyMaxNumber) {
+            return;
+        }
+
+        int locationX = (int) (Math.random() * (GameConfig.WINDOW_WIDTH - 50));
+        int locationY = (int) (Math.random() * GameConfig.WINDOW_HEIGHT * 0.05);
+        int speedX;
+        int speedY = 8;
+        int hp;
+        EnemyFactory factory;
+        double random = Math.random();
+
+        if (!bossSpawned && score >= BOSS_SPAWN_SCORE) {
+            // 达到分数阈值，生成 Boss 敌机
+            factory = new BossEnemyFactory();
+            locationY = 60;
+            speedX = 3;
+            speedY = 0;
+            hp = 500;
+            bossSpawned = true;
+            // TODO(实验三): 切换到 Boss 背景音乐
+        } else if (random < 0.5) {          // 50% 普通敌机
+            factory = new MobEnemyFactory();
+            speedX = 0;
+            hp = 30;
+        } else if (random < 0.75) {         // 25% 精英敌机
+            factory = new EliteEnemyFactory();
+            speedX = 0;
+            hp = 60;
+        } else if (random < 0.9) {          // 15% 精锐敌机
+            factory = new ElitePlusEnemyFactory();
+            speedX = 2;
+            hp = 90;
+        } else {                            // 10% 王牌敌机
+            factory = new EliteProEnemyFactory();
+            speedX = 3;
+            hp = 120;
+        }
+
+        AbstractAircraft newEnemy = factory.createEnemy(locationX, locationY, speedX, speedY, hp);
+        enemyAircrafts.add(newEnemy);
+        // 观察者模式：新敌机注册为炸弹观察者
+        bombSubject.addObserver(newEnemy);
+    }
+
+    private void shootAction() {
+        shootCounter++;
+        if (shootCounter < shootCycle) {
+            return;
+        }
+        shootCounter = 0;
+        // 英雄机射击
+        heroBullets.addAll(heroAircraft.shoot());
+        // 敌机射击（被冰冻的敌机不能射击）
+        for (AbstractAircraft enemy : enemyAircrafts) {
+            if (!enemy.isFrozen()) {
+                enemyBullets.addAll(enemy.shoot());
+            }
+        }
+    }
+
+    private void bulletsMoveAction() {
+        for (BaseBullet bullet : heroBullets) {
+            bullet.forward();
+        }
+        for (BaseBullet bullet : enemyBullets) {
+            bullet.forward();
+        }
+    }
+
+    private void aircraftsMoveAction() {
+        for (AbstractAircraft enemy : enemyAircrafts) {
+            // 模板方法模式：统一的每帧动作流程（含冰冻计时）
+            enemy.aircraftAction();
+        }
+    }
+
+    private void suppliesMoveAction() {
+        for (AbstractSupply supply : supplies) {
+            supply.forward();
+        }
+    }
+
+    /**
+     * 碰撞检测：敌机子弹打英雄机、英雄子弹打敌机、英雄机撞敌机、英雄机拾取道具。
+     */
+    private void crashCheckAction() {
+        // 1. 敌机子弹攻击英雄机
+        for (BaseBullet bullet : enemyBullets) {
+            if (bullet.notValid()) {
+                continue;
+            }
+            if (heroAircraft.crash(bullet)) {
+                heroAircraft.decreaseHp(bullet.getPower());
+                bullet.vanish();
+                // TODO(实验三): 子弹击中音效
+            }
+        }
+
+        // 2. 英雄子弹攻击敌机
+        for (BaseBullet bullet : heroBullets) {
+            if (bullet.notValid()) {
+                continue;
+            }
+            for (AbstractAircraft enemy : enemyAircrafts) {
+                if (enemy.notValid()) {
+                    // 已被其他子弹击毁的敌机不再检测，避免重复计分
+                    continue;
+                }
+                if (enemy.crash(bullet)) {
+                    enemy.decreaseHp(bullet.getPower());
+                    bullet.vanish();
+                    if (enemy.notValid()) {
+                        scoreAction(enemy);
+                    }
+                }
+            }
+        }
+
+        // 3. 英雄机与敌机相撞，均损毁
+        //    注意：Windows 版把这段判定写在"英雄子弹"的循环里（只有场上有英雄子弹时才判定），
+        //    属于逻辑缺陷，迁移时改为独立的遍历。
+        for (AbstractAircraft enemy : enemyAircrafts) {
+            if (enemy.notValid()) {
+                continue;
+            }
+            if (enemy.crash(heroAircraft) || heroAircraft.crash(enemy)) {
+                enemy.vanish();
+                heroAircraft.decreaseHp(Integer.MAX_VALUE);
+            }
+        }
+
+        // 4. 英雄机拾取道具
+        for (AbstractSupply supply : supplies) {
+            if (supply.notValid()) {
+                continue;
+            }
+            if (heroAircraft.crash(supply)) {
+                supply.effect(heroAircraft);
+
+                if (supply instanceof BombSupply) {
+                    // 观察者模式：通知所有敌机观察者
+                    bombSubject.notifyBombExplode();
+                    // TODO(实验三): 炸弹爆炸音效
+                } else {
+                    // TODO(实验三): 拾取道具音效
+                }
+
+                // 冰冻道具：冻结所有敌机
+                if (supply instanceof FreezeSupply) {
+                    for (AbstractAircraft enemy : enemyAircrafts) {
+                        enemy.setFrozen(true);
+                        enemy.setFreezeTimer(100);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 击毁敌机的奖励：计分 + 按类型掉落道具。
+     */
+    private void scoreAction(AbstractAircraft enemy) {
+        if (enemy instanceof BossEnemy) {
+            score += 300;
+            for (int i = 0; i < 3; i++) {
+                generateSupply(enemy.getLocationX(), enemy.getLocationY(), "boss");
+            }
+            // TODO(实验三): 切回普通 BGM、Boss 爆炸音效
+        } else {
+            score += 10;
+            if (enemy instanceof EliteEnemy) {
+                generateSupply(enemy.getLocationX(), enemy.getLocationY(), "elite");
+            } else if (enemy instanceof ElitePlusEnemy) {
+                generateSupply(enemy.getLocationX(), enemy.getLocationY(), "elitePlus");
+            } else if (enemy instanceof EliteProEnemy) {
+                generateSupply(enemy.getLocationX(), enemy.getLocationY(), "elitePro");
+            }
+        }
+    }
+
+    /**
+     * 生成道具。
+     *
+     * @param x         道具生成的 x 坐标
+     * @param y         道具生成的 y 坐标
+     * @param enemyType 被击毁的敌机类型
+     */
+    private void generateSupply(int x, int y, String enemyType) {
+        double probability = 0.3;
+        int supplyTypeCount = 3;
+
+        switch (enemyType) {
+            case "elite":
+                probability = 0.3;
+                supplyTypeCount = 3;
+                break;
+            case "elitePlus":
+                probability = 0.4;
+                supplyTypeCount = 4;
+                break;
+            case "elitePro":
+                probability = 0.5;
+                supplyTypeCount = 5;
+                break;
+            case "boss":
+                probability = 1.0;
+                supplyTypeCount = 5;
+                break;
+            default:
+                break;
+        }
+
+        if (Math.random() >= probability) {
+            return;
+        }
+        int supplyType = (int) (Math.random() * supplyTypeCount);
+        String type;
+        switch (supplyType) {
+            case 1:
+                type = "fire";
+                break;
+            case 2:
+                type = "firePlus";
+                break;
+            case 3:
+                type = "bomb";
+                break;
+            case 4:
+                type = "freeze";
+                break;
+            case 0:
+            default:
+                type = "blood";
+                break;
+        }
+        AbstractSupply supply = SupplyFactory.createSupply(type, x, y, 0, 5);
+        if (supply != null) {
+            supplies.add(supply);
+        }
+    }
+
+    /**
+     * 后处理：清除无效的子弹、敌机、道具。
+     */
+    private void postProcessAction() {
+        enemyBullets.removeIf(AbstractFlyingObject::notValid);
+        heroBullets.removeIf(AbstractFlyingObject::notValid);
+        // 清除无效敌机时，同时从炸弹观察者中移除
+        enemyAircrafts.removeIf(enemy -> {
+            if (enemy.notValid()) {
+                bombSubject.removeObserver(enemy);
+                return true;
+            }
+            return false;
+        });
+        supplies.removeIf(AbstractFlyingObject::notValid);
+    }
+
+    private void checkResultAction() {
+        if (heroAircraft.getHp() <= 0) {
+            gameOver = true;
+            Log.d(TAG, "GAME OVER, score=" + score);
+            // TODO(实验三): 通过 Handler 通知主线程跳转排行榜页面、播放 game_over 音效
+        }
+    }
+
+    /**
+     * 点击重开一局。
+     */
+    private void restartGame() {
+        heroAircraft.reset();
+        enemyAircrafts.clear();
+        heroBullets.clear();
+        enemyBullets.clear();
+        supplies.clear();
+        bombSubject.clearObservers();
+        enemySpawnCounter = 0;
+        shootCounter = 0;
+        score = 0;
+        bossSpawned = false;
+        gameOver = false;
+        Log.d(TAG, "重新开始一局");
+    }
+
+    // ==================== 绘制 ====================
 
     private void drawFrame() {
         Canvas canvas = null;
@@ -156,7 +570,16 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                 // 设计坐标 → 屏幕像素：所有绘制都按 512 宽的世界坐标写
                 canvas.scale(GameConfig.SCALE, GameConfig.SCALE);
                 drawBackground(canvas);
+                // 先画子弹后画飞机，子弹显示在飞机下层
+                drawObjects(canvas, enemyBullets);
+                drawObjects(canvas, heroBullets);
+                drawObjects(canvas, enemyAircrafts);
+                drawObjects(canvas, supplies);
                 drawHero(canvas);
+                drawHud(canvas);
+                if (gameOver) {
+                    drawGameOver(canvas);
+                }
                 canvas.restore();
             }
         } catch (Exception e) {
@@ -184,14 +607,27 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         int worldWidth = GameConfig.WINDOW_WIDTH;
         int worldHeight = GameConfig.WINDOW_HEIGHT;
 
-        bgRect.set(0, backGroundTop - worldHeight, worldWidth, backGroundTop);
-        canvas.drawBitmap(bg, null, bgRect, paint);
-        bgRect.set(0, backGroundTop, worldWidth, backGroundTop + worldHeight);
-        canvas.drawBitmap(bg, null, bgRect, paint);
+        dstRect.set(0, backGroundTop - worldHeight, worldWidth, backGroundTop);
+        canvas.drawBitmap(bg, null, dstRect, paint);
+        dstRect.set(0, backGroundTop, worldWidth, backGroundTop + worldHeight);
+        canvas.drawBitmap(bg, null, dstRect, paint);
 
         backGroundTop += 1;
         if (backGroundTop >= worldHeight) {
             backGroundTop = 0;
+        }
+    }
+
+    private void drawObjects(Canvas canvas, List<? extends AbstractFlyingObject> objects) {
+        for (AbstractFlyingObject object : objects) {
+            Bitmap bitmap = object.getImage();
+            if (bitmap == null) {
+                continue;
+            }
+            canvas.drawBitmap(bitmap,
+                    object.getLocationX() - bitmap.getWidth() / 2f,
+                    object.getLocationY() - bitmap.getHeight() / 2f,
+                    paint);
         }
     }
 
@@ -204,5 +640,40 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                 heroAircraft.getLocationX() - hero.getWidth() / 2f,
                 heroAircraft.getLocationY() - hero.getHeight() / 2f,
                 paint);
+    }
+
+    /**
+     * 绘制分数、生命值与难度（替代 Windows 版 Graphics.drawString）。
+     */
+    private void drawHud(Canvas canvas) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setTextAlign(Paint.Align.LEFT);
+        paint.setColor(Color.RED);
+        paint.setTextSize(22f);
+        canvas.drawText("SCORE: " + score, 10, 26, paint);
+        canvas.drawText("LIFE: " + heroAircraft.getHp(), 10, 50, paint);
+        paint.setColor(Color.WHITE);
+        paint.setTextSize(16f);
+        canvas.drawText("MODE: " + difficulty, 10, 72, paint);
+    }
+
+    private void drawGameOver(Canvas canvas) {
+        int worldWidth = GameConfig.WINDOW_WIDTH;
+        int worldHeight = GameConfig.WINDOW_HEIGHT;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setTextAlign(Paint.Align.CENTER);
+        paint.setColor(0xB3000000);
+        dstRect.set(0, 0, worldWidth, worldHeight);
+        canvas.drawRect(dstRect, paint);
+
+        paint.setColor(Color.WHITE);
+        paint.setTextSize(44f);
+        canvas.drawText("GAME OVER", worldWidth / 2f, worldHeight / 2f - 40, paint);
+        paint.setTextSize(26f);
+        canvas.drawText("SCORE: " + score, worldWidth / 2f, worldHeight / 2f + 10, paint);
+        paint.setTextSize(18f);
+        paint.setColor(Color.LTGRAY);
+        canvas.drawText("点击屏幕重新开始", worldWidth / 2f, worldHeight / 2f + 60, paint);
+        paint.setTextAlign(Paint.Align.LEFT);
     }
 }

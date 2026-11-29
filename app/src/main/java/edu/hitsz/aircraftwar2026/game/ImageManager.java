@@ -10,12 +10,22 @@ import java.util.HashMap;
 import java.util.Map;
 
 import edu.hitsz.aircraftwar2026.R;
+import edu.hitsz.aircraftwar2026.aircraft.BossEnemy;
+import edu.hitsz.aircraftwar2026.aircraft.EliteEnemy;
+import edu.hitsz.aircraftwar2026.aircraft.ElitePlusEnemy;
+import edu.hitsz.aircraftwar2026.aircraft.EliteProEnemy;
 import edu.hitsz.aircraftwar2026.aircraft.HeroAircraft;
+import edu.hitsz.aircraftwar2026.aircraft.MobEnemy;
 import edu.hitsz.aircraftwar2026.bullet.EnemyBullet;
 import edu.hitsz.aircraftwar2026.bullet.HeroBullet;
+import edu.hitsz.aircraftwar2026.supply.BloodSupply;
+import edu.hitsz.aircraftwar2026.supply.BombSupply;
+import edu.hitsz.aircraftwar2026.supply.FirePlusSupply;
+import edu.hitsz.aircraftwar2026.supply.FireSupply;
+import edu.hitsz.aircraftwar2026.supply.FreezeSupply;
 
 /**
- * 图片管理器（迁移步骤 2：资源与图片加载）。
+ * 图片管理器（迁移步骤 2 + 4：资源与图片加载）。
  *
  * <p>Windows 版用 {@code ImageIO.read(new FileInputStream("src/images/hero.png"))}
  * 从磁盘读 {@code BufferedImage}；Android 的图片必须放进 {@code res/drawable}，
@@ -39,7 +49,7 @@ public class ImageManager {
 
     /**
      * 类名 → 图片 映射：沿用 Windows 版 ImageManager 的做法，实体通过
-     * {@code ImageManager.get(this)} 取自己基类对应的图片，避免每个子类都持有图片字段。
+     * {@code ImageManager.get(this)} 取自己类对应的图片，避免每个子类都持有图片字段。
      */
     private static final Map<String, Bitmap> CLASSNAME_IMAGE_MAP = new HashMap<>();
 
@@ -80,17 +90,39 @@ public class ImageManager {
         options.inPreferredConfig = Bitmap.Config.ARGB_8888;
 
         BACKGROUND_IMAGE = decode(res, R.drawable.bg, options);
+
         HERO_IMAGE = decode(res, R.drawable.hero, options);
+        MOB_ENEMY_IMAGE = decode(res, R.drawable.mob, options);
+        ELITE_ENEMY_IMAGE = decode(res, R.drawable.elite, options);
+        ELITE_PLUS_ENEMY_IMAGE = decode(res, R.drawable.elite_plus, options);
+        ELITE_PRO_ENEMY_IMAGE = decode(res, R.drawable.elite_pro, options);
+        BOSS_ENEMY_IMAGE = decode(res, R.drawable.boss, options);
         HERO_BULLET_IMAGE = decode(res, R.drawable.bullet_hero, options);
         ENEMY_BULLET_IMAGE = decode(res, R.drawable.bullet_enemy, options);
+        BLOOD_SUPPLY_IMAGE = decode(res, R.drawable.prop_blood, options);
+        FIRE_SUPPLY_IMAGE = decode(res, R.drawable.prop_bullet, options);
+        FIRE_PLUS_SUPPLY_IMAGE = decode(res, R.drawable.prop_bullet_plus, options);
+        BOMB_SUPPLY_IMAGE = decode(res, R.drawable.prop_bomb, options);
+        FREEZE_SUPPLY_IMAGE = decode(res, R.drawable.prop_freeze, options);
 
         CLASSNAME_IMAGE_MAP.put(HeroAircraft.class.getName(), HERO_IMAGE);
+        CLASSNAME_IMAGE_MAP.put(MobEnemy.class.getName(), MOB_ENEMY_IMAGE);
+        CLASSNAME_IMAGE_MAP.put(EliteEnemy.class.getName(), ELITE_ENEMY_IMAGE);
+        CLASSNAME_IMAGE_MAP.put(ElitePlusEnemy.class.getName(), ELITE_PLUS_ENEMY_IMAGE);
+        CLASSNAME_IMAGE_MAP.put(EliteProEnemy.class.getName(), ELITE_PRO_ENEMY_IMAGE);
+        CLASSNAME_IMAGE_MAP.put(BossEnemy.class.getName(), BOSS_ENEMY_IMAGE);
         CLASSNAME_IMAGE_MAP.put(HeroBullet.class.getName(), HERO_BULLET_IMAGE);
         CLASSNAME_IMAGE_MAP.put(EnemyBullet.class.getName(), ENEMY_BULLET_IMAGE);
+        CLASSNAME_IMAGE_MAP.put(BloodSupply.class.getName(), BLOOD_SUPPLY_IMAGE);
+        CLASSNAME_IMAGE_MAP.put(FireSupply.class.getName(), FIRE_SUPPLY_IMAGE);
+        CLASSNAME_IMAGE_MAP.put(FirePlusSupply.class.getName(), FIRE_PLUS_SUPPLY_IMAGE);
+        CLASSNAME_IMAGE_MAP.put(BombSupply.class.getName(), BOMB_SUPPLY_IMAGE);
+        CLASSNAME_IMAGE_MAP.put(FreezeSupply.class.getName(), FREEZE_SUPPLY_IMAGE);
 
         loaded = true;
         Log.d(TAG, "图片资源加载完成：background=" + size(BACKGROUND_IMAGE)
-                + ", hero=" + size(HERO_IMAGE) + ", heroBullet=" + size(HERO_BULLET_IMAGE));
+                + ", hero=" + size(HERO_IMAGE) + ", mob=" + size(MOB_ENEMY_IMAGE)
+                + ", boss=" + size(BOSS_ENEMY_IMAGE));
     }
 
     private static Bitmap decode(Resources res, int drawableId, BitmapFactory.Options options) {

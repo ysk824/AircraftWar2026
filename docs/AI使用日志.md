@@ -1,0 +1,30 @@
+# AI 使用日志
+
+> 课程要求：每次求助 AI 都记录 *原本想怎么做 / 问了什么 / 采纳了什么 / 自己改了什么*。
+> 本表按实验与时间顺序记录，作为“我确实参与了这次修改”的佐证。
+
+## 实验一（任务书）
+
+| 序号 | 场景 | 原本的想法 | 向 AI 提出的问题 | 采纳的内容 | 我自己做的修改 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 任务书结构 | 想把课程要求的五部分按课堂 PPT 顺序直接罗列 | “任务书的‘迁移分析’部分怎么写出‘哪些能复用、哪些必须换’的可信依据？” | 建议按“纯逻辑 / 平台相关 / 后续实验”三张表组织，每个结论都给出对应类名 | 我打开 `AircraftWar-base` 逐个类确认职责，删掉了 AI 举的“音效可复用”这类错误例子，补上真实的 40 个类分布 |
+| 2 | 网络功能取舍 | 想做“账号 + 商店 + 对战”一大堆 | “只规划 2 项网络功能，选哪两个更贴合飞机大战？” | 建议“云端排行榜 + 双人实时对战”，理由是二者复用现有 DAO 与游戏主循环 | 我自己改成“云端排行榜 + 1v1 对战”，并把商店降级为可选加分项，因为商店需要账号体系，工作量超出六次实验 |
+
+## 实验二（代码迁移）
+
+| 序号 | 场景 | 原本的想法 | 向 AI 提出的问题 | 采纳的内容 | 我自己做的修改 |
+| --- | --- | --- | --- | --- | --- |
+| 3 | 工程结构 | 直接把 Windows 的 `src/edu/hitsz` 整包粘进 Android 工程 | “把 Java SE 项目搬进 Android 工程，包结构要不要动？” | 建议保留 `basic/aircraft/bullet/shoot/supply/observer` 分包，只改包名前缀 | 我把 `application` 包拆成 `game`（渲染与循环）和入口 `MainActivity`，因为 `GameJPanel`/`Main`/`HeroController` 在 Android 上没有对应物 |
+| 4 | 绘制线程 | 用 `Timer` 定时 `invalidate()` 重绘 | “SurfaceView 里 `paint` 被谁调用？不调 `unlockCanvasAndPost` 会怎样？” | 解释了 `lockCanvas` 后必须在 `finally` 中 `unlockCanvasAndPost`，否则黑屏 | 我自己封装成 `drawFrame()` 方法，先 `drawColor(BLACK)` 再画，解决了首帧花屏 |
+| 5 | 坐标换算 | 沿用 512×768 写死坐标 | “不同分辨率手机上写死像素会怎样？怎么换算比较稳？” | 建议用“设计坐标系 + `canvas.scale`”，或在 `surfaceChanged` 里取真实宽高做比例换算 | 我最终选“世界坐标固定 512 宽、`SCALE = 屏宽/512`、绘制前 `canvas.scale`」的方案，并把触屏坐标除以 `SCALE` 还原成设计坐标（这版是我自己推的，AI 给的逐项乘系数的写法要改几十处，容易漏） |
+| 6 | 资源命名 | 直接放 `elitePlus.png`、`prop_bulletPlus.png` | “为什么 R 文件不生成，报 Cannot resolve symbol R？” | 资源名只能小写字母/数字/下划线，必须以字母开头，改完要 Clean + Rebuild | 我把 4 个驼峰文件名全改成下划线命名，并写了脚本批量重命名 |
+| 7 | 位图密度 | 以为 `decodeResource` 拿到的就是原图像素 | “`BitmapFactory.decodeResource` 解码后的宽高和图片原始宽高不一致，为什么？” | 说明 drawable 会按屏幕密度缩放，可用 `inScaled = false` 关闭 | 我在 `ImageManager` 里统一设 `inScaled=false`，这样 1 图片像素 = 1 设计坐标，和 Windows 版假设一致 |
+| 8 | 线程退出 | 只把标志位置 false | “退出界面后 Logcat 还在刷绘制日志，怎么确认线程真的停了？” | 建议 `surfaceDestroyed` 中置位后 `join()` 等待线程结束，并给出超时写法 | 我加了 `join(500)` + `InterruptedException` 处理，并用 `adb shell dumpsys` 观察进程线程数确认 |
+| 9 | 触屏手感 | 手指点哪飞机就去哪 | “手指会挡住飞机，体验差，怎么处理合适？” | 建议给触摸点加一个纵向偏移 | 我设了 `TOUCH_OFFSET = 60` 设计单位，并把坐标 clamp 到世界边界 |
+| 10 | 编译报错 | 报 `java.awt.*` 找不到 | “Android 里为什么 `import java.awt.Graphics` 报找不到包？” | 解释 Android 没有 AWT/Swing/ImageIO，需要换 Canvas/Bitmap | 我按类逐个替换，最后 `grep` 确认工程里不再有 `java.awt`、`javax.imageio`、`javax.swing` 引用 |
+
+## 遗留问题记录
+
+- 游戏结束后的结算与跳转（Handler / 主线程）留到实验三，目前只在画布上显示 `GAME OVER` 并支持点击重开；
+- 音效调用点在代码中以 `TODO(实验三)` 标注，暂未播放；
+- Windows 版“英雄机与敌机相撞”的判定被写在英雄子弹的循环里（只有场上有英雄子弹时才判定），迁移时已改为独立判定，见 `BaseGame#crashCheckAction` 注释。
