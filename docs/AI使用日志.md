@@ -25,6 +25,15 @@
 | 11 | 启动崩溃（实跑发现） | 认为全屏设置放 `onCreate` 最前面最稳妥 | “Android 14 上 `getWindow().getInsetsController()` 抛 `NullPointerException: DecorView.getWindowInsetsController()` 是什么原因？” | 解释装饰视图在 `setContentView` 之后才创建，之前取 InsetsController 会拿到 null | 我把 `hideSystemUi()` 移到 `setContentView` 之后，并在代码里写注释说明顺序原因；重装后启动正常 |
 | 12 | 游戏变速（实跑发现） | 循环里写 `sleep(40 - 本帧耗时)` | “模拟器上敌机下落比设计快一倍，怀疑帧率，怎么定位？” | 指出绘制耗时超过 40ms 时 sleep ≤ 0，线程不睡会连续追帧；建议固定步长累加 | 我改成 `nextFrameTime += 40ms` 并在落后时重置基准，另加每 125 帧打印 `fps` 的日志，实测稳定 25.0 |
 
+## 实验三（界面与音效）
+
+| 序号 | 场景 | 原本的想法 | 向 AI 提出的问题 | 采纳的内容 | 我自己做的修改 |
+| --- | --- | --- | --- | --- | --- |
+| 13 | 音效没声音 | 以为 `SoundPool.load()` 返回后就能立刻 `play()` | “SoundPool load 完马上 play 没声音，可能是什么原因？” | 说明 `load()` 是异步解码，必须用 `setOnLoadCompleteListener` 等回调后才能播 | 我加了 `LOADED_SAMPLES` 集合 + 播放前判断，并打日志确认 4 个 sampleId 都已就绪 |
+| 14 | 切歌异常 | 直接 `stop()` 后换数据源再 `start()` | “MediaPlayer 切换 BGM 抛 IllegalStateException，正确的切换姿势是什么？” | 提示 `stop()` 后必须 `prepare()` 才能 `start()`；对本地资源更省心的是 `release()` 旧实例 + `MediaPlayer.create()` 新实例 | 我把切歌逻辑收进 `MyMediaPlayer.playBgm()`（先释放再创建），并加“同一首正在播就跳过”的判断 |
+| 15 | 开关不生效 | 只把开关状态写进 SharedPreferences，UI 变了就行 | “音乐开关关掉后音乐还在响，怎么才能真正停掉？” | 状态要在播放前判断，并在 `setEnabled(false)` 时显式 `pause()` | 我在 `MyMediaPlayer`/`MySoundPool` 里都加了 `enabled` 判断，关闭时立即 `pause()`；实跑日志验证“BGM 暂停 / BGM 开始播放” |
+| 16 | 弹窗风险 | 想在绘制线程里直接 `new AlertDialog` | “SurfaceView 的绘制子线程里直接弹 Dialog 会怎样？” | 会抛 `CalledFromWrongThreadException`，必须用 Handler/`runOnUiThread` 切回主线程 | 我改成 `GameOverListener` 回调 + 自定义 `GameOverHandler`，并在回调里先判 `isFinishing()` |
+
 ## 遗留问题记录
 
 - 实验二已在 Pixel 5（Android 14，1080×2340）模拟器上实跑验证：编译安装启动正常、触屏坐标换算与边界钳制正确、

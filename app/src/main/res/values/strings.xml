@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">飞机大战 2026</string>
-    <string name="shell_hint">AircraftWar2026 空壳工程已跑通</string>
+
+    <!-- 难度选择页 -->
+    <string name="menu_title">飞机大战 2026</string>
+    <string name="menu_subtitle">软件构造实践 · Android 版</string>
+    <string name="difficulty_easy">简单模式</string>
+    <string name="difficulty_normal">普通模式</string>
+    <string name="difficulty_hard">困难模式</string>
+    <string name="menu_music">音乐与音效</string>
+    <string name="menu_hint">按住屏幕拖动英雄机，自动开火</string>
+
+    <!-- 游戏结束 -->
+    <string name="game_over_title">游戏结束</string>
+    <string name="game_over_message">难度：%1$s\n本局得分：%2$d</string>
+    <string name="game_over_again">再来一局</string>
+    <string name="back_to_menu">返回主菜单</string>
 </resources>

@@ -13,17 +13,21 @@ AircraftWar2026/
 ├── app/                        # Android 应用模块
 │   └── src/main/
 │       ├── java/edu/hitsz/aircraftwar2026/
-│       │   ├── MainActivity.java        # 应用入口（原 Main.main）
-│       │   ├── game/                    # BaseGame / NormalGame / GameConfig / ImageManager
+│       │   ├── MainActivity.java        # 难度选择页（入口）
+│       │   ├── GameActivity.java        # 游戏场景 + Handler 处理游戏结束
+│       │   ├── game/                    # BaseGame / Easy|Normal|HardGame / GameConfig / ImageManager
 │       │   ├── basic/                   # AbstractFlyingObject：坐标、碰撞
 │       │   ├── aircraft/                # 英雄机、五类敌机、敌机工厂
 │       │   ├── bullet/                  # 子弹
 │       │   ├── shoot/                   # 9 种弹道策略
 │       │   ├── supply/                  # 5 种道具与道具工厂
-│       │   └── observer/                # 炸弹事件观察者
+│       │   ├── observer/                # 炸弹事件观察者
+│       │   ├── music/                   # MyMediaPlayer（BGM）/ MySoundPool（音效）
+│       │   └── data/                    # Prefs（键值配置）
 │       ├── res/drawable/                # 图片资源（全小写命名）
+│       ├── res/raw/                     # BGM 与音效（wav）
 │       └── AndroidManifest.xml
-├── docs/                       # 实验文档（任务书、迁移说明、AI 使用日志）
+├── docs/                       # 实验文档（任务书、各实验说明、AI 使用日志、截图）
 │   └── tools/md2docx.py        # Markdown → docx 转换脚本
 ├── build.gradle                # 项目级构建脚本（AGP 8.7.3）
 ├── app/build.gradle            # 模块级构建脚本（minSdk 30 / compileSdk 35 / Java）
@@ -78,10 +82,24 @@ D/BaseGame: 绘制线程退出
 | --- | --- | --- | --- |
 | 实验一 | 任务书 | 已完成 | `docs/实验一-任务书.docx` |
 | 实验二 | 代码迁移：Windows → Android | 已完成 | 本工程（四步迁移，逐步提交） |
-| 实验三 | 界面与音效 | 待开始 | — |
-| 实验四 | 排行榜与存储 | 待开始 | — |
+| 实验三 | 界面与音效 | 已完成 | `docs/实验三-界面与音效.md` |
+| 实验四 | 排行榜与存储 | 进行中 | — |
 | 实验五 | 网络对战 | 待开始 | — |
 | 实验六 | 扩展功能 | 待开始 | — |
+
+## 功能一览（截至实验三）
+
+| 页面 | 功能 |
+| --- | --- |
+| 难度选择（`MainActivity`） | 简单 / 普通 / 困难三档难度；音乐与音效开关（记住上次选择） |
+| 游戏场景（`GameActivity` + `BaseGame`） | 手指拖动英雄机、自动开火、五类敌机 + Boss、5 种道具、计分与生命值；BGM 与 4 类音效；阵亡后 Handler 回主线程弹窗 |
+
+| 截图 | 说明 |
+| --- | --- |
+| `docs/screenshots/lab2-emulator.png` | 实验二：游戏画面（背景滚动、敌机、子弹、HUD） |
+| `docs/screenshots/lab3-menu.png` | 实验三：难度选择页（三个难度 + 音乐开关） |
+| `docs/screenshots/lab3-game.png` | 实验三：游戏场景 |
+| `docs/screenshots/lab3-gameover.png` | 实验三：阵亡弹窗（Handler 回主线程） |
 
 ## 迁移要点（实验二）
 

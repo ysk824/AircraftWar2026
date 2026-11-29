@@ -1,48 +1,99 @@
 package edu.hitsz.aircraftwar2026;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
-import android.view.WindowManager;
+import android.view.View;
+import android.widget.CompoundButton;
+import android.widget.Switch;
 
-import edu.hitsz.aircraftwar2026.game.NormalGame;
+import edu.hitsz.aircraftwar2026.data.Prefs;
+import edu.hitsz.aircraftwar2026.music.MyMediaPlayer;
+import edu.hitsz.aircraftwar2026.music.MySoundPool;
 
 /**
- * 程序入口（迁移步骤 3：游戏循环）。
+ * 难度选择页面（实验三：页面开发 + 控件事件监听 + Intent 页面跳转与数据传递）。
  *
- * <p>Windows 版在 {@code Main.main()} 里 new 一个 JFrame 并 add 游戏面板；
- * Android 版在 Activity 里直接把 {@link NormalGame}（SurfaceView）作为内容视图。</p>
+ * <p>Windows 版的主菜单是 {@code StartMenu}（Swing 面板 + CardLayout 切页）；
+ * Android 版换成独立的 Activity + XML 布局，选完难度用 {@link Intent} 跳到
+ * {@link GameActivity}，难度通过 {@code putExtra()} 传递。</p>
+ *
+ * <p>事件处理用的是"Activity 实现 OnClickListener + 注册 this"的方式（与课程讲的第一种写法一致），
+ * 音乐开关则用 {@link CompoundButton.OnCheckedChangeListener} 匿名内部类。</p>
  */
-public class MainActivity extends Activity {
+public class MainActivity extends Activity implements View.OnClickListener {
 
     private static final String TAG = "AircraftWar";
+
+    private Prefs prefs;
+    private Switch musicSwitch;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        Log.d(TAG, "MainActivity onCreate: 启动游戏场景（Normal）");
-        // 直接使用 SurfaceView 作为内容视图，不走 XML 布局
-        setContentView(new NormalGame(this));
-        // 注意：必须先 setContentView 再取 InsetsController。
-        // 装饰视图（DecorView）在 setContentView 之后才创建，
-        // 提前调用 getWindow().getInsetsController() 会抛
-        // NullPointerException: DecorView.getWindowInsetsController() on a null object reference
-        hideSystemUi();
+        setContentView(R.layout.activity_main);
+        prefs = new Prefs(this);
+
+        // 预加载音效（只加载一次，后续 play() 没有启动延迟）
+        MySoundPool.init(this);
+
+        musicSwitch = findViewById(R.id.sw_music);
+        musicSwitch.setChecked(prefs.isMusicEnabled());
+        musicSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
+                prefs.setMusicEnabled(isChecked);
+                MyMediaPlayer.setEnabled(isChecked);
+                MySoundPool.setEnabled(isChecked);
+                if (isChecked) {
+                    MyMediaPlayer.playBgm(MainActivity.this, R.raw.bgm);
+                }
+                Log.d(TAG, "音乐开关 -> " + isChecked);
+            }
+        });
+
+        findViewById(R.id.btn_easy).setOnClickListener(this);
+        findViewById(R.id.btn_normal).setOnClickListener(this);
+        findViewById(R.id.btn_hard).setOnClickListener(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // 从游戏/排行榜返回时恢复菜单 BGM
+        MyMediaPlayer.setEnabled(prefs.isMusicEnabled());
+        MySoundPool.setEnabled(prefs.isMusicEnabled());
+        if (prefs.isMusicEnabled()) {
+            MyMediaPlayer.playBgm(this, R.raw.bgm);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        MyMediaPlayer.pause();
     }
 
     /**
-     * 全屏沉浸：隐藏状态栏与导航栏，避免游戏画面被挤压。
+     * 难度按钮点击 → 携带难度跳转到游戏场景。
      */
-    private void hideSystemUi() {
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        getWindow().setDecorFitsSystemWindows(false);
-        WindowInsetsController controller = getWindow().getInsetsController();
-        if (controller != null) {
-            controller.hide(WindowInsets.Type.systemBars());
-            controller.setSystemBarsBehavior(
-                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    @Override
+    public void onClick(View view) {
+        String difficulty;
+        int id = view.getId();
+        if (id == R.id.btn_easy) {
+            difficulty = "Easy";
+        } else if (id == R.id.btn_hard) {
+            difficulty = "Hard";
+        } else if (id == R.id.btn_normal) {
+            difficulty = "Normal";
+        } else {
+            return;
         }
+        Log.d(TAG, "选择难度: " + difficulty);
+        Intent intent = new Intent(this, GameActivity.class);
+        intent.putExtra(GameActivity.EXTRA_DIFFICULTY, difficulty);
+        startActivity(intent);
     }
 }

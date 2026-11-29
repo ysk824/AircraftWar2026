@@ -1,0 +1,179 @@
+package edu.hitsz.aircraftwar2026;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Message;
+import android.util.Log;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+
+import edu.hitsz.aircraftwar2026.data.Prefs;
+import edu.hitsz.aircraftwar2026.game.BaseGame;
+import edu.hitsz.aircraftwar2026.game.EasyGame;
+import edu.hitsz.aircraftwar2026.game.HardGame;
+import edu.hitsz.aircraftwar2026.game.NormalGame;
+import edu.hitsz.aircraftwar2026.music.MyMediaPlayer;
+import edu.hitsz.aircraftwar2026.music.MySoundPool;
+
+/**
+ * 游戏场景 Activity（实验三：页面跳转 + 数据传递 + 音效 + Handler）。
+ *
+ * <p>职责划分：{@link BaseGame} 是 SurfaceView，跑在绘制子线程，只做逻辑与绘制；
+ * 本 Activity 跑在主线程，负责页面、弹窗、音频生命周期。两者之间用
+ * {@link BaseGame.GameOverListener} 回调 + {@link Handler} 通信，
+ * 避免子线程直接碰 UI（那会抛 CalledFromWrongThreadException 或 ANR）。</p>
+ *
+ * <p>难度通过 Intent 传入（{@link #EXTRA_DIFFICULTY}），由本类决定创建哪个
+ * {@code BaseGame} 子类，这就是"根据用户选择的难度跳转到对应的游戏场景"。</p>
+ */
+public class GameActivity extends Activity implements BaseGame.GameOverListener {
+
+    private static final String TAG = "GameActivity";
+    public static final String EXTRA_DIFFICULTY = "extra_difficulty";
+
+    /** Handler 消息标识：游戏结束 */
+    private static final int MSG_GAME_OVER = 1;
+
+    private BaseGame game;
+    private Prefs prefs;
+    /** 防止重复弹窗（游戏结束回调理论上只来一次，这里再兜一层） */
+    private boolean resultShown = false;
+
+    /** 主线程 Handler：接收绘制线程发来的"游戏结束"消息 */
+    private final Handler handler = new GameOverHandler(Looper.getMainLooper());
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        prefs = new Prefs(this);
+
+        // 音频初始化：BGM 用 MediaPlayer，音效用 SoundPool（开关来自难度选择页）
+        boolean musicEnabled = prefs.isMusicEnabled();
+        MyMediaPlayer.setEnabled(musicEnabled);
+        MySoundPool.init(this);
+        MySoundPool.setEnabled(musicEnabled);
+
+        String difficulty = getIntent().getStringExtra(EXTRA_DIFFICULTY);
+        if (difficulty == null) {
+            difficulty = prefs.getDifficulty();
+        }
+        prefs.setDifficulty(difficulty);
+
+        game = createGame(difficulty);
+        game.setGameOverListener(this);
+        setContentView(game);
+        // 必须在 setContentView 之后：装饰视图还没创建时取 InsetsController 会 NPE
+        hideSystemUi();
+
+        MyMediaPlayer.playBgm(this, R.raw.bgm);
+        Log.d(TAG, "游戏开始 difficulty=" + difficulty + " music=" + musicEnabled);
+    }
+
+    /**
+     * 根据难度创建对应的游戏场景（简单 / 普通 / 困难）。
+     */
+    private BaseGame createGame(String difficulty) {
+        switch (difficulty) {
+            case "Easy":
+                return new EasyGame(this);
+            case "Hard":
+                return new HardGame(this);
+            case "Normal":
+            default:
+                return new NormalGame(this);
+        }
+    }
+
+    // ==================== 绘制线程 → 主线程 ====================
+
+    /**
+     * 由绘制线程调用（注意：这不是主线程），只做一件事：把结果打包成 Message 发出去。
+     */
+    @Override
+    public void onGameOver(int score, String difficulty) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        Message message = Message.obtain();
+        message.what = MSG_GAME_OVER;
+        message.arg1 = score;
+        message.obj = difficulty;
+        handler.sendMessage(message);
+    }
+
+    /**
+     * 自定义 Handler 子类，重写 handleMessage() 在主线程更新 UI。
+     */
+    private class GameOverHandler extends Handler {
+
+        GameOverHandler(Looper looper) {
+            super(looper);
+        }
+
+        @Override
+        public void handleMessage(Message msg) {
+            if (msg.what == MSG_GAME_OVER) {
+                showGameOverDialog(msg.arg1, (String) msg.obj);
+            }
+        }
+    }
+
+    /**
+     * 游戏结束弹窗：本局得分 + 再来一局 / 返回主菜单。
+     */
+    private void showGameOverDialog(int score, String difficulty) {
+        if (resultShown || isFinishing()) {
+            return;
+        }
+        resultShown = true;
+        Log.d(TAG, "showGameOverDialog score=" + score + " difficulty=" + difficulty);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.game_over_title)
+                .setMessage(getString(R.string.game_over_message, difficulty, score))
+                .setCancelable(false)
+                .setPositiveButton(R.string.game_over_again, (dialog, which) -> recreate())
+                .setNegativeButton(R.string.back_to_menu, (dialog, which) -> finish())
+                .show();
+    }
+
+    // ==================== 音频与窗口 ====================
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        MyMediaPlayer.resume();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        // 切后台 / 进下一页面时暂停 BGM，避免"人走了音乐还在放"
+        MyMediaPlayer.pause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        game.setGameOverListener(null);
+        MyMediaPlayer.release();
+        MySoundPool.release();
+    }
+
+    /**
+     * 全屏沉浸：隐藏状态栏与导航栏，避免游戏画面被挤压。
+     */
+    private void hideSystemUi() {
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().setDecorFitsSystemWindows(false);
+        WindowInsetsController controller = getWindow().getInsetsController();
+        if (controller != null) {
+            controller.hide(WindowInsets.Type.systemBars());
+            controller.setSystemBarsBehavior(
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        }
+    }
+}

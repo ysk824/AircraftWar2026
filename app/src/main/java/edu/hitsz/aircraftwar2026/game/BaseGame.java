@@ -16,6 +16,7 @@ import android.view.View;
 import java.util.LinkedList;
 import java.util.List;
 
+import edu.hitsz.aircraftwar2026.R;
 import edu.hitsz.aircraftwar2026.aircraft.AbstractAircraft;
 import edu.hitsz.aircraftwar2026.aircraft.BossEnemy;
 import edu.hitsz.aircraftwar2026.aircraft.BossEnemyFactory;
@@ -31,6 +32,8 @@ import edu.hitsz.aircraftwar2026.aircraft.MobEnemy;
 import edu.hitsz.aircraftwar2026.aircraft.MobEnemyFactory;
 import edu.hitsz.aircraftwar2026.basic.AbstractFlyingObject;
 import edu.hitsz.aircraftwar2026.bullet.BaseBullet;
+import edu.hitsz.aircraftwar2026.music.MyMediaPlayer;
+import edu.hitsz.aircraftwar2026.music.MySoundPool;
 import edu.hitsz.aircraftwar2026.observer.BombSubject;
 import edu.hitsz.aircraftwar2026.supply.AbstractSupply;
 import edu.hitsz.aircraftwar2026.supply.BombSupply;
@@ -108,6 +111,20 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     /** 是否已经初始化过一局（Surface 重建时不要重置游戏状态） */
     private boolean firstStart = true;
 
+    /** 音频与游戏结束回调需要 Context（用 ApplicationContext，避免持有 Activity） */
+    private final Context appContext;
+
+    /** 游戏结束回调：由 Activity 实现，通过 Handler 切回主线程处理 UI */
+    private GameOverListener gameOverListener;
+
+    /**
+     * 游戏结束监听（实验三）：绘制线程发现英雄机阵亡时回调，
+     * 实现方负责用 Handler 把消息发回主线程，再跳页面/弹窗。
+     */
+    public interface GameOverListener {
+        void onGameOver(int score, String difficulty);
+    }
+
     public BaseGame(Context context, String difficulty, int enemyMaxNumber,
                     int enemySpawnCycle, int shootCycle) {
         super(context);
@@ -116,6 +133,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         this.enemySpawnCycle = enemySpawnCycle;
         this.shootCycle = shootCycle;
         this.heroAircraft = HeroAircraft.getInstance();
+        this.appContext = context.getApplicationContext();
 
         holder = getHolder();
         holder.addCallback(this);
@@ -124,6 +142,16 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         setFocusable(true);
         setKeepScreenOn(true);
         initTouchListener();
+    }
+
+    /** 注册游戏结束回调（实验三：由 GameActivity 用 Handler 处理） */
+    public void setGameOverListener(GameOverListener listener) {
+        this.gameOverListener = listener;
+    }
+
+    /** 播放短音效（子弹击中、拾取道具等），开关状态由 MySoundPool 内部判断 */
+    private void playSound(int rawResId) {
+        MySoundPool.play(rawResId);
     }
 
     // ==================== 触屏交互（替换 Windows 的 MouseAdapter） ====================
@@ -314,7 +342,8 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             speedY = 0;
             hp = 500;
             bossSpawned = true;
-            // TODO(实验三): 切换到 Boss 背景音乐
+            // 切换到 Boss 背景音乐（MediaPlayer 内部会先释放上一首）
+            MyMediaPlayer.playBgm(appContext, R.raw.bgm_boss);
         } else if (random < 0.5) {          // 50% 普通敌机
             factory = new MobEnemyFactory();
             speedX = 0;
@@ -389,7 +418,8 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             if (heroAircraft.crash(bullet)) {
                 heroAircraft.decreaseHp(bullet.getPower());
                 bullet.vanish();
-                // TODO(实验三): 子弹击中音效
+                // 子弹击中音效（敌机子弹命中英雄机）
+                playSound(R.raw.bullet_hit);
             }
         }
 
@@ -406,6 +436,8 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                 if (enemy.crash(bullet)) {
                     enemy.decreaseHp(bullet.getPower());
                     bullet.vanish();
+                    // 子弹击中音效（英雄子弹命中敌机）
+                    playSound(R.raw.bullet_hit);
                     if (enemy.notValid()) {
                         scoreAction(enemy);
                     }
@@ -437,9 +469,11 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                 if (supply instanceof BombSupply) {
                     // 观察者模式：通知所有敌机观察者
                     bombSubject.notifyBombExplode();
-                    // TODO(实验三): 炸弹爆炸音效
+                    // 炸弹爆炸音效
+                    playSound(R.raw.bomb_explosion);
                 } else {
-                    // TODO(实验三): 拾取道具音效
+                    // 拾取道具音效
+                    playSound(R.raw.get_supply);
                 }
 
                 // 冰冻道具：冻结所有敌机
@@ -462,7 +496,9 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
             for (int i = 0; i < 3; i++) {
                 generateSupply(enemy.getLocationX(), enemy.getLocationY(), "boss");
             }
-            // TODO(实验三): 切回普通 BGM、Boss 爆炸音效
+            // Boss 被击毁：切回普通 BGM，并播放爆炸音效
+            MyMediaPlayer.playBgm(appContext, R.raw.bgm);
+            playSound(R.raw.bomb_explosion);
         } else {
             score += 10;
             if (enemy instanceof EliteEnemy) {
@@ -557,7 +593,13 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         if (heroAircraft.getHp() <= 0) {
             gameOver = true;
             Log.d(TAG, "GAME OVER, score=" + score);
-            // TODO(实验三): 通过 Handler 通知主线程跳转排行榜页面、播放 game_over 音效
+            // 游戏结束音效
+            playSound(R.raw.game_over);
+            // 子线程不能直接操作 UI：把结果交给 Activity，由它用 Handler 切回主线程处理
+            GameOverListener listener = gameOverListener;
+            if (listener != null) {
+                listener.onGameOver(score, difficulty);
+            }
         }
     }
 
