@@ -23,7 +23,8 @@ def set_run_font(run, size=Pt(12), bold=None, color=None, mono=False):
     if color is not None:
         run.font.color.rgb = color
     latin = MONO if mono else BODY_LATIN
-    east = MONO if mono else BODY_EAST_ASIA
+    # 等宽字体一般不含中文字形，中文注释交给宋体，避免出现方框
+    east = BODY_EAST_ASIA
     run.font.name = latin
     rpr = run._element.get_or_add_rPr()
     rfonts = rpr.find(qn("w:rFonts"))
@@ -33,6 +34,32 @@ def set_run_font(run, size=Pt(12), bold=None, color=None, mono=False):
     rfonts.set(qn("w:eastAsia"), east)
     rfonts.set(qn("w:ascii"), latin)
     rfonts.set(qn("w:hAnsi"), latin)
+
+
+def shade_paragraph(paragraph, fill):
+    """给段落加底色（代码块用浅灰，和正文区分）。"""
+    ppr = paragraph._p.get_or_add_pPr()
+    shd = ppr.makeelement(qn("w:shd"), {})
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:color"), "auto")
+    shd.set(qn("w:fill"), fill)
+    ppr.append(shd)
+
+
+def add_code_block(document, code_lines):
+    """等宽、小字号、不加段距地输出一段代码。"""
+    for line in code_lines:
+        p = document.add_paragraph()
+        pf = p.paragraph_format
+        pf.space_before = Pt(0)
+        pf.space_after = Pt(0)
+        pf.line_spacing = 1.0
+        pf.left_indent = Cm(0.4)
+        r = p.add_run(line if line.strip() else " ")
+        set_run_font(r, size=Pt(8.5), mono=True)
+        shade_paragraph(p, "F2F4F6")
+    document.add_paragraph().paragraph_format.space_after = Pt(2)
+
 
 
 INLINE = re.compile(r"(\*\*.+?\*\*|`[^`]+`)")
@@ -93,6 +120,17 @@ def main(src, dst):
         line = raw.strip()
         if not line:
             i += 1
+            continue
+
+        # 代码块
+        if line.startswith("```"):
+            code = []
+            i += 1
+            while i < len(lines) and not lines[i].strip().startswith("```"):
+                code.append(lines[i].rstrip())
+                i += 1
+            i += 1  # 跳过结束围栏
+            add_code_block(document, code)
             continue
 
         # 表格
