@@ -13,6 +13,10 @@
         android:scaleType="centerCrop"
         android:src="@drawable/bg" />
 
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fillViewport="true">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
@@ -62,6 +66,11 @@
             android:layout_marginTop="10dp"
             android:text="@string/menu_rank" />
 
+        <Button
+            android:id="@+id/btn_online"
+            style="@style/MenuButton"
+            android:text="双人对战 · 云榜" />
+
         <Switch
             android:id="@+id/sw_music"
             android:layout_width="260dp"
@@ -81,5 +90,6 @@
             android:textColor="@color/text_secondary"
             android:textSize="12sp" />
     </LinearLayout>
+    </ScrollView>
 
 </FrameLayout>

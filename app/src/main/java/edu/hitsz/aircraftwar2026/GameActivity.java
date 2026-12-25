@@ -69,14 +69,77 @@ public class GameActivity extends Activity implements BaseGame.GameOverListener 
         }
         prefs.setDifficulty(difficulty);
 
+        String host = getIntent().getStringExtra("host");
+        if (host == null) {
+            startGame(difficulty);
+            return;
+        }
+        battle = new BattleClient();
+        status = new android.widget.TextView(this);
+        status.setTextColor(android.graphics.Color.WHITE);
+        status.setTextSize(17);
+        status.setGravity(android.view.Gravity.CENTER);
+        status.setBackgroundColor(0xCC102338);
+        status.setPadding(24, 22, 24, 22);
+        status.setText("正在连接 " + host + "…\n返回可取消");
+        setContentView(status);
+        hideSystemUi();
+        battle.connect(host, getIntent().getStringExtra("pilot"),
+                line -> handler.post(() -> receive(line)));
+    }
+
+    private BattleClient battle;
+    private android.widget.TextView status;
+    private String opponent;
+
+    private void receive(String line) {
+        if (isFinishing() || isDestroyed() || resultShown) return;
+        String[] parts = line.split(" ");
+        switch (parts[0]) {
+            case "WAIT":
+                status.setText("等待另一名玩家加入…\n返回可取消匹配");
+                break;
+            case "START":
+                opponent = parts[1];
+                ((android.view.ViewGroup) status.getParent()).removeView(status);
+                startGame("Normal");
+                status.setText("对手  " + opponent + "    0 分");
+                addContentView(status, new android.widget.FrameLayout.LayoutParams(
+                        -1, -2, android.view.Gravity.BOTTOM));
+                break;
+            case "SCORE":
+            case "DEAD":
+                status.setText("对手  " + opponent + "    " + parts[1] + " 分"
+                        + (parts[0].equals("DEAD") ? "  ·  已阵亡" : ""));
+                break;
+            case "END":
+                finishBattle(parts[3], "我方    " + parts[1] + " 分\n对手 " + opponent + "    " + parts[2] + " 分");
+                break;
+            case "LEFT":
+                finishBattle("对手已离开", "本局取消，成绩不计入云榜。");
+                break;
+            default:
+                finishBattle("连接失败或中断", "请检查网络、服务器地址及 8888 端口。");
+        }
+    }
+
+    private void finishBattle(String title, String message) {
+        resultShown = true;
+        if (game != null) game.setVisibility(View.GONE);
+        new android.app.AlertDialog.Builder(this).setTitle(title).setMessage(message)
+                .setCancelable(false).setPositiveButton("返回菜单", (d, w) -> finish()).show();
+    }
+
+    private void startGame(String difficulty) {
         game = createGame(difficulty);
+        if (battle != null) game.setScoreListener(score -> battle.send("SCORE " + score));
         game.setGameOverListener(this);
         setContentView(game);
         // 必须在 setContentView 之后：装饰视图还没创建时取 InsetsController 会 NPE
         hideSystemUi();
 
         MyMediaPlayer.playBgm(this, R.raw.bgm);
-        Log.d(TAG, "游戏开始 difficulty=" + difficulty + " music=" + musicEnabled);
+        Log.d(TAG, "游戏开始 difficulty=" + difficulty + " music=" + prefs.isMusicEnabled());
     }
 
     /**
@@ -102,6 +165,10 @@ public class GameActivity extends Activity implements BaseGame.GameOverListener 
     @Override
     public void onGameOver(int score, String difficulty) {
         if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        if (battle != null) {
+            battle.send("DEAD " + score);
             return;
         }
         Message message = Message.obtain();
@@ -187,7 +254,9 @@ public class GameActivity extends Activity implements BaseGame.GameOverListener 
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        game.setGameOverListener(null);
+        handler.removeCallbacksAndMessages(null);
+        if (battle != null) battle.close();
+        if (game != null) game.setGameOverListener(null);
         // 注意：这里不释放 MyMediaPlayer / MySoundPool。
         // Activity 切换的顺序是「旧的 onPause → 新的 onResume → 旧的 onDestroy」，
         // 如果在 onDestroy 里 release，会把刚回到主菜单时新起的 BGM 一起释放掉，

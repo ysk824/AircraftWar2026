@@ -145,6 +145,12 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
     }
 
     /** 注册游戏结束回调（实验三：由 GameActivity 用 Handler 处理） */
+    private java.util.function.IntConsumer scoreListener;
+
+    public void setScoreListener(java.util.function.IntConsumer listener) {
+        scoreListener = listener;
+    }
+
     public void setGameOverListener(GameOverListener listener) {
         this.gameOverListener = listener;
     }
@@ -175,7 +181,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         switch (motionEvent.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 if (gameOver) {
-                    restartGame();
+                    if (scoreListener == null) restartGame();
                 } else {
                     moveHeroTo(motionEvent.getX(), motionEvent.getY());
                     // 调试用：按下时打印一次世界坐标，便于确认坐标换算与边界钳制是否正常
@@ -509,6 +515,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
                 generateSupply(enemy.getLocationX(), enemy.getLocationY(), "elitePro");
             }
         }
+        if (scoreListener != null) scoreListener.accept(score);
     }
 
     /**
@@ -739,7 +746,7 @@ public class BaseGame extends SurfaceView implements SurfaceHolder.Callback, Run
         canvas.drawText("SCORE: " + score, worldWidth / 2f, worldHeight / 2f + 10, paint);
         paint.setTextSize(18f);
         paint.setColor(Color.LTGRAY);
-        canvas.drawText("点击屏幕重新开始", worldWidth / 2f, worldHeight / 2f + 60, paint);
+        canvas.drawText(scoreListener == null ? "点击屏幕重新开始" : "已阵亡，等待对手结束", worldWidth / 2f, worldHeight / 2f + 60, paint);
         paint.setTextAlign(Paint.Align.LEFT);
     }
 }

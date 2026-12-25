@@ -10,6 +10,7 @@ Android Studio 打开。
 
 ```
 AircraftWar2026/
+├── server/                     # 独立 Java 服务端、JAR 和启动脚本
 ├── app/                        # Android 应用模块
 │   └── src/main/
 │       ├── java/edu/hitsz/aircraftwar2026/
@@ -86,7 +87,7 @@ D/BaseGame: 绘制线程退出
 | 实验二 | 代码迁移：Windows → Android | 已完成 | 本工程（四步迁移，逐步提交） |
 | 实验三 | 界面与音效 | 已完成 | `docs/实验三-界面与音效.md` |
 | 实验四 | 排行榜与存储 | 已完成 | `docs/实验四-排行榜与存储.md` |
-| 实验五 | 网络对战 | 待开始 | — |
+| 实验五 | 双人对战与云榜 | 已完成 | [运行与验证](docs/实验五-联机对战.md) |
 | 实验六 | 扩展功能 | 待开始 | — |
 
 ## 功能一览（截至实验四）
@@ -129,4 +130,3 @@ git push -u origin main
 ```
 
 `local.properties`、`build/`、`.gradle/` 已被 `.gitignore` 排除，不会把本机 SDK 路径和构建产物推上去。
-

@@ -56,6 +56,7 @@ public class MainActivity extends Activity implements View.OnClickListener {
         findViewById(R.id.btn_easy).setOnClickListener(this);
         findViewById(R.id.btn_normal).setOnClickListener(this);
         findViewById(R.id.btn_hard).setOnClickListener(this);
+        findViewById(R.id.btn_online).setOnClickListener(v -> onlineMenu());
         // 排行榜入口（实验四）
         findViewById(R.id.btn_rank).setOnClickListener(new View.OnClickListener() {
             @Override
@@ -63,6 +64,71 @@ public class MainActivity extends Activity implements View.OnClickListener {
                 startActivity(new Intent(MainActivity.this, RankActivity.class));
             }
         });
+    }
+
+    private void onlineMenu() {
+        android.content.SharedPreferences settings = getPreferences(MODE_PRIVATE);
+        android.widget.LinearLayout form = new android.widget.LinearLayout(this);
+        form.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int inset = (int) (24 * getResources().getDisplayMetrics().density);
+        form.setPadding(inset, 0, inset, 0);
+        android.widget.EditText host = new android.widget.EditText(this);
+        host.setSingleLine();
+        host.setHint("服务器 IP");
+        host.setText(settings.getString("host", "10.0.2.2"));
+        android.widget.EditText name = new android.widget.EditText(this);
+        name.setSingleLine();
+        name.setHint("联机昵称");
+        name.setText(settings.getString("pilot", "飞行员" + (int)(Math.random() * 10000)));
+        form.addView(host);
+        form.addView(name);
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle("双人对战 · 普通模式")
+                .setMessage("模拟器使用 10.0.2.2，真机填写电脑的局域网 IP。\n双方阵亡后按得分决胜，成绩自动上榜。")
+                .setView(form).setNegativeButton("取消", null)
+                .setNeutralButton("云排行榜", null).setPositiveButton("开始匹配", null).show();
+        for (int button : new int[]{-1, -3}) {
+            dialog.getButton(button).setOnClickListener(v -> {
+                String address = host.getText().toString().trim();
+                String pilot = name.getText().toString().trim();
+                if (!address.matches("[a-zA-Z0-9.-]+")) {
+                    host.setError("请输入 IP 或主机名，不含端口");
+                    return;
+                }
+                settings.edit().putString("host", address).apply();
+                if (button == -3) {
+                    showRanks(address);
+                    return;
+                }
+                if (!pilot.matches("[\\p{L}\\p{N}_-]{1,12}")) {
+                    name.setError("限 1–12 个汉字、字母、数字、下划线或短横线");
+                    return;
+                }
+                settings.edit().putString("pilot", pilot).apply();
+                dialog.dismiss();
+                startActivity(new Intent(this, GameActivity.class)
+                        .putExtra("host", address).putExtra("pilot", pilot)
+                        .putExtra(GameActivity.EXTRA_DIFFICULTY, "Normal"));
+            });
+        }
+    }
+
+    private void showRanks(String host) {
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setTitle("联机云榜 · 前 20 名").setMessage("正在获取成绩…")
+                .setPositiveButton("关闭", null).show();
+        new Thread(() -> {
+            String result;
+            try {
+                result = BattleClient.ranking(host);
+            } catch (java.io.IOException e) {
+                result = "获取失败，请检查服务器地址和 18080 端口。";
+            }
+            String text = result;
+            runOnUiThread(() -> {
+                if (!isDestroyed() && dialog.isShowing()) dialog.setMessage(text);
+            });
+        }, "rank-reader").start();
     }
 
     @Override
